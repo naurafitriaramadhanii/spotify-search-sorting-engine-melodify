@@ -466,6 +466,7 @@ export function MelodifyApp() {
       <StickyPlayer
         currentSong={player.currentSong}
         isPlaying={player.isPlaying}
+        isPreviewUnavailable={player.sourceMode === "unavailable"}
         currentTime={player.currentTime}
         duration={player.duration}
         volume={player.volume}

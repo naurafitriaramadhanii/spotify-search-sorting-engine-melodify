@@ -665,6 +665,7 @@ export function DashboardView({
                       {song.artist || "Unknown Artist"}
                       {song.genre ? ` • ${song.genre}` : ""}
                       {song.year ? ` • ${song.year}` : ""}
+                      {!song.preview ? " • Preview tidak tersedia" : ""}
                     </p>
                   </div>
                 </div>

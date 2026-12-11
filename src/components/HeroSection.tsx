@@ -125,17 +125,23 @@ export function HeroSection({
                   <span className="absolute top-3 left-3 rounded-full bg-[#000000]/85 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#EBE0C2]">
                     {heroTrack.genre || "Spotlight"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onPlaySong(heroTrack);
-                    }}
-                    aria-label={`Play ${heroTrack.name}`}
-                    className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-110"
-                  >
-                    <Play className="h-5 w-5 translate-x-[1px] fill-[#000000]" />
-                  </button>
+                  {heroTrack.preview ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPlaySong(heroTrack);
+                      }}
+                      aria-label={`Play ${heroTrack.name}`}
+                      className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-110"
+                    >
+                      <Play className="h-5 w-5 translate-x-[1px] fill-[#000000]" />
+                    </button>
+                  ) : (
+                    <span className="absolute bottom-3 right-3 rounded-full bg-[#000000]/85 px-3 py-1 text-[10px] font-bold text-[#EBE0C2]/80">
+                      Preview tidak tersedia
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-3.5 flex items-center justify-between gap-3">

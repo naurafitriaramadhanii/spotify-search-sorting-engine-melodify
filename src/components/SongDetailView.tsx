@@ -14,6 +14,7 @@ import {
   Play,
   Sparkles,
   Tv,
+  VolumeX,
 } from "lucide-react";
 import {
   getSpotifyTrackUri,
@@ -128,6 +129,11 @@ export function SongDetailView({
 }: SongDetailViewProps) {
   const [copied, setCopied] = useState(false);
 
+  const hasPreview = Boolean(
+    song.preview &&
+      song.preview.trim() &&
+      song.preview.trim().toLowerCase() !== "null"
+  );
   const primaryGenre = song.genre || "Umum";
   const subGenre = formatSubGenreLabel(song.genre_detail);
   const moodTags = useMemo(() => getSongMoodTags(song), [song]);
@@ -334,16 +340,38 @@ export function SongDetailView({
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => onPlayToggle(song)}
-                aria-label={
-                  isCurrentTrack && isPlaying ? "Pause preview" : "Play preview"
+                disabled={!hasPreview}
+                onClick={() => {
+                  if (hasPreview) onPlayToggle(song);
+                }}
+                title={
+                  hasPreview
+                    ? isCurrentTrack && isPlaying
+                      ? "Pause preview"
+                      : "Putar preview 30 detik"
+                    : "Preview tidak tersedia"
                 }
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-play-glow transition-transform hover:scale-105 active:scale-95"
+                aria-label={
+                  !hasPreview
+                    ? "Preview tidak tersedia"
+                    : isCurrentTrack && isPlaying
+                    ? "Pause preview"
+                    : "Play preview"
+                }
+                className={`flex h-12 w-12 items-center justify-center rounded-full transition-transform ${
+                  hasPreview
+                    ? "bg-[#EBE0C2] text-[#000000] shadow-play-glow hover:scale-105 active:scale-95"
+                    : "cursor-not-allowed bg-[#000000]/55 text-[#EBE0C2]/35"
+                }`}
               >
-                {isCurrentTrack && isPlaying ? (
-                  <Pause className="h-5 w-5 fill-[#000000]" />
+                {hasPreview ? (
+                  isCurrentTrack && isPlaying ? (
+                    <Pause className="h-5 w-5 fill-[#000000]" />
+                  ) : (
+                    <Play className="h-5 w-5 translate-x-[1px] fill-[#000000]" />
+                  )
                 ) : (
-                  <Play className="h-5 w-5 translate-x-[1px] fill-[#000000]" />
+                  <VolumeX className="h-5 w-5" />
                 )}
               </button>
 
@@ -394,56 +422,86 @@ export function SongDetailView({
               </button>
             </div>
 
-            {/* Interactive Audio Waveform Preview Bar */}
-            <div className="pt-2 space-y-2">
-              <div
-                className="flex h-16 w-full items-center gap-[3px] rounded-2xl bg-[#000000]/75 px-3 py-2 cursor-pointer"
-                role="slider"
-                aria-label="Waveform audio preview seekbar"
-                aria-valuemin={0}
-                aria-valuemax={Math.round(duration || 30)}
-                aria-valuenow={Math.round(isCurrentTrack ? currentTime : 0)}
-                tabIndex={0}
-              >
-                {waveformBars.map((amp, i) => {
-                  const barPct = i / waveformBars.length;
-                  const isFilled = isCurrentTrack && barPct <= trackProgress;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => handleWaveformClick(i)}
-                      aria-label={`Seek to ${Math.round(barPct * 30)}s`}
-                      className="group relative flex h-full flex-1 items-center justify-center focus:outline-none"
-                    >
-                      <span
-                        className={`w-full rounded-full transition-all duration-150 ${
-                          isFilled
-                            ? "bg-[#EBE0C2]"
-                            : "bg-[#430102] group-hover:bg-[#EBE0C2]/75"
-                        }`}
-                        style={{ height: `${Math.round(amp * 100)}%` }}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#EBE0C2]/65">
-                <span className="font-mono">
-                  {isCurrentTrack ? formatTime(currentTime) : "0:00"} /{" "}
-                  {formatTime(duration || 30)} • 30-second preview
-                </span>
-                <a
-                  href={spotifyWebUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-[#EBE0C2] underline underline-offset-4 hover:text-white"
+            {/* Interactive Audio Waveform Preview Bar OR Unavailable Notice */}
+            {hasPreview ? (
+              <div className="pt-2 space-y-2">
+                <div
+                  className="flex h-16 w-full items-center gap-[3px] rounded-2xl bg-[#000000]/75 px-3 py-2 cursor-pointer"
+                  role="slider"
+                  aria-label="Waveform audio preview seekbar"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(duration || 30)}
+                  aria-valuenow={Math.round(isCurrentTrack ? currentTime : 0)}
+                  tabIndex={0}
                 >
-                  Listen to the full track on Spotify
-                </a>
+                  {waveformBars.map((amp, i) => {
+                    const barPct = i / waveformBars.length;
+                    const isFilled = isCurrentTrack && barPct <= trackProgress;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handleWaveformClick(i)}
+                        aria-label={`Seek to ${Math.round(barPct * 30)}s`}
+                        className="group relative flex h-full flex-1 items-center justify-center focus:outline-none"
+                      >
+                        <span
+                          className={`w-full rounded-full transition-all duration-150 ${
+                            isFilled
+                              ? "bg-[#EBE0C2]"
+                              : "bg-[#430102] group-hover:bg-[#EBE0C2]/75"
+                          }`}
+                          style={{ height: `${Math.round(amp * 100)}%` }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#EBE0C2]/65">
+                  <span className="font-mono">
+                    {isCurrentTrack ? formatTime(currentTime) : "0:00"} /{" "}
+                    {formatTime(duration || 30)} • Preview 30 detik
+                  </span>
+                  <a
+                    href={spotifyWebUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#EBE0C2] underline underline-offset-4 hover:text-white"
+                  >
+                    Dengarkan lagu penuh di Spotify
+                  </a>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#000000]/70 px-4 py-3.5 ring-1 ring-[#430102]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#430102] text-[#EBE0C2]">
+                      <VolumeX className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#EBE0C2]">
+                        Preview tidak tersedia
+                      </p>
+                      <p className="text-xs text-[#EBE0C2]/65">
+                        Audio preview tidak tersedia untuk lagu ini. Dengarkan
+                        versi lengkapnya di Spotify.
+                      </p>
+                    </div>
+                  </div>
+
+                  <a
+                    href={spotifyWebUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 rounded-full bg-[#430102] px-3.5 py-1.5 text-xs font-bold text-[#EBE0C2] transition-colors hover:bg-[#EBE0C2] hover:text-[#000000]"
+                  >
+                    Buka di Spotify →
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* RIGHT COLUMN: "LISTEN ON" Platform List */}
@@ -679,6 +737,16 @@ export function SongDetailView({
                 <dt className="text-[#EBE0C2]/60">Tanggal Rilis</dt>
                 <dd className="font-mono font-bold text-[#EBE0C2]">
                   {song.release_date || song.year || "—"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Audio Preview</dt>
+                <dd
+                  className={`font-bold ${
+                    hasPreview ? "text-[#EBE0C2]" : "text-[#EBE0C2]/60"
+                  }`}
+                >
+                  {hasPreview ? "Tersedia (30 detik)" : "Preview tidak tersedia"}
                 </dd>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">

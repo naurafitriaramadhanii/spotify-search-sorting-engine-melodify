@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Heart, Pause, Play } from "lucide-react";
+import { Heart, Pause, Play, VolumeX } from "lucide-react";
 import { getSpotifyTrackUrl, SpotifyIcon } from "@/lib/spotify";
 import {
   SORT_FIELD_META,
@@ -37,6 +37,11 @@ export function SongCard({
   const activeFieldInfo = SORT_FIELD_META[activeFeature];
   const activeFieldVal = activeFieldInfo.formatSongValue(song);
   const spotifyUrl = getSpotifyTrackUrl(song);
+  const hasPreview = Boolean(
+    song.preview &&
+      song.preview.trim() &&
+      song.preview.trim().toLowerCase() !== "null"
+  );
 
   const coverSrc = song.img && !imgFailed ? song.img : "/images/vinyl-logo.png";
 
@@ -102,10 +107,16 @@ export function SongCard({
               : activeFieldVal}
           </span>
         </div>
+
+        {!hasPreview && (
+          <p className="mt-1.5 truncate text-[10px] font-semibold text-[#EBE0C2]/50">
+            Preview tidak tersedia
+          </p>
+        )}
       </div>
 
       {/* Bottom Pop-Up Tactile Controls Row (Favorite | Play | Spotify) */}
-      <div className="mt-3.5 flex items-center justify-between px-1">
+      <div className="mt-auto pt-3.5 flex items-center justify-between px-1">
         <button
           type="button"
           onClick={(e) => {
@@ -133,21 +144,33 @@ export function SongCard({
 
         <button
           type="button"
+          disabled={!hasPreview}
           onClick={(e) => {
             e.stopPropagation();
-            onPlay(song);
+            if (hasPreview) onPlay(song);
           }}
+          title={hasPreview ? "Putar preview" : "Preview tidak tersedia"}
           aria-label={
-            isCurrentTrack && isPlaying
+            !hasPreview
+              ? `Preview tidak tersedia untuk ${song.name}`
+              : isCurrentTrack && isPlaying
               ? `Pause ${song.name}`
               : `Play ${song.name}`
           }
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-all duration-200 group-hover:shadow-play-glow hover:scale-110 active:scale-95"
+          className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 ${
+            hasPreview
+              ? "bg-[#EBE0C2] text-[#000000] shadow-md group-hover:shadow-play-glow hover:scale-110 active:scale-95"
+              : "cursor-not-allowed bg-[#000000]/45 text-[#EBE0C2]/35"
+          }`}
         >
-          {isCurrentTrack && isPlaying ? (
-            <Pause className="h-4 w-4 fill-[#000000]" />
+          {hasPreview ? (
+            isCurrentTrack && isPlaying ? (
+              <Pause className="h-4 w-4 fill-[#000000]" />
+            ) : (
+              <Play className="h-4 w-4 translate-x-[1px] fill-[#000000]" />
+            )
           ) : (
-            <Play className="h-4 w-4 translate-x-[1px] fill-[#000000]" />
+            <VolumeX className="h-4 w-4" />
           )}
         </button>
 

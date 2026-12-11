@@ -141,6 +141,7 @@ export function PlaylistQueueDrawer({
                     {song.artist || "Unknown Artist"}
                     {song.genre ? ` • ${song.genre}` : ""}
                     {song.popularity !== null ? ` • Pop ${song.popularity}` : ""}
+                    {!song.preview ? " • Preview tidak tersedia" : ""}
                   </p>
                 </div>
 

@@ -225,6 +225,7 @@ export function AlbumDetailView({
                 <p className="truncate text-xs text-[#EBE0C2]/65">
                   {song.artist || "Unknown Artist"}
                   {song.genre ? ` • ${song.genre}` : ""}
+                  {!song.preview ? " • Preview tidak tersedia" : ""}
                 </p>
               </div>
 

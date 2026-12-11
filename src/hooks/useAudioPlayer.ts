@@ -4,7 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VibeSynthEngine } from "@/lib/audioEngine";
 import type { Song } from "@/types/music";
 
-export type AudioSourceMode = "spotify_mp3" | "vibe_synth" | "idle";
+export type AudioSourceMode = "spotify_mp3" | "unavailable" | "idle";
+
+function hasValidPreviewUrl(preview: string | null | undefined): boolean {
+  if (!preview) return false;
+  const trimmed = preview.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  return lower !== "null" && lower !== "none" && lower !== "nan";
+}
 
 export function useAudioPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -51,21 +59,21 @@ export function useAudioPlayer() {
     audio.volume = effectiveVol;
     synth.setVolume(effectiveVol);
 
-    const fallbackToSynth = () => {
-      setSourceMode("vibe_synth");
-      setDuration(30);
-      synth.start(song, 0);
-      setIsPlaying(true);
+    const markUnavailable = () => {
+      setSourceMode("unavailable");
+      setCurrentTime(0);
+      setDuration(0);
+      setIsPlaying(false);
     };
 
-    if (song.preview) {
+    if (hasValidPreviewUrl(song.preview)) {
       setSourceMode("spotify_mp3");
       audio.src = song.preview;
       audio.currentTime = 0;
 
       const onError = () => {
         audio.removeEventListener("error", onError);
-        fallbackToSynth();
+        markUnavailable();
       };
       audio.addEventListener("error", onError, { once: true });
 
@@ -76,10 +84,10 @@ export function useAudioPlayer() {
         })
         .catch(() => {
           audio.removeEventListener("error", onError);
-          fallbackToSynth();
+          markUnavailable();
         });
     } else {
-      fallbackToSynth();
+      markUnavailable();
     }
   }, []);
 
@@ -168,16 +176,9 @@ export function useAudioPlayer() {
   );
 
   const togglePlayPause = useCallback(() => {
-    if (!currentSong) return;
-
-    if (sourceMode === "vibe_synth") {
-      if (isPlaying) {
-        synthRef.current?.pause();
-        setIsPlaying(false);
-      } else {
-        synthRef.current?.resume();
-        setIsPlaying(true);
-      }
+    if (!currentSong || !hasValidPreviewUrl(currentSong.preview)) {
+      setSourceMode("unavailable");
+      setIsPlaying(false);
       return;
     }
 
@@ -189,22 +190,23 @@ export function useAudioPlayer() {
     } else {
       audio
         .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => {
-          setSourceMode("vibe_synth");
-          synthRef.current?.start(currentSong, currentTime);
+        .then(() => {
+          setSourceMode("spotify_mp3");
           setIsPlaying(true);
+        })
+        .catch(() => {
+          setSourceMode("unavailable");
+          setIsPlaying(false);
         });
     }
-  }, [currentSong, currentTime, isPlaying, sourceMode]);
+  }, [currentSong, isPlaying]);
 
   const seekTo = useCallback(
     (seconds: number) => {
+      if (sourceMode !== "spotify_mp3") return;
       const clamped = Math.max(0, Math.min(duration, seconds));
       setCurrentTime(clamped);
-      if (sourceMode === "vibe_synth") {
-        synthRef.current?.seek(clamped);
-      } else if (audioRef.current) {
+      if (audioRef.current) {
         audioRef.current.currentTime = clamped;
       }
     },

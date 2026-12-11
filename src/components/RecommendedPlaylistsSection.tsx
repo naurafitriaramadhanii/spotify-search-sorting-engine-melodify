@@ -357,6 +357,7 @@ export function RecommendedPlaylistsSection({
                       <p className="truncate text-xs text-[#EBE0C2]/65">
                         {song.artist || "Unknown Artist"}
                         {song.year ? ` • ${song.year}` : ""}
+                        {!song.preview ? " • Preview tidak tersedia" : ""}
                       </p>
                     </div>
                   </div>

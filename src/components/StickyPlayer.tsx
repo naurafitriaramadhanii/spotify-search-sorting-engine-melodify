@@ -18,6 +18,7 @@ import type { Song } from "@/types/music";
 interface StickyPlayerProps {
   currentSong: Song | null;
   isPlaying: boolean;
+  isPreviewUnavailable: boolean;
   currentTime: number;
   duration: number;
   volume: number;
@@ -45,6 +46,7 @@ function formatTime(sec: number): string {
 export function StickyPlayer({
   currentSong,
   isPlaying,
+  isPreviewUnavailable,
   currentTime,
   duration,
   volume,
@@ -61,8 +63,14 @@ export function StickyPlayer({
   onOpenQueueDrawer,
   onOpenCurrentDetail,
 }: StickyPlayerProps) {
+  const hasPreview = Boolean(
+    currentSong?.preview &&
+      currentSong.preview.trim() &&
+      currentSong.preview.trim().toLowerCase() !== "null" &&
+      !isPreviewUnavailable
+  );
   const progressPct =
-    duration > 0
+    hasPreview && duration > 0
       ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
       : 0;
 
@@ -108,6 +116,11 @@ export function StickyPlayer({
                       }`
                     : "Melodify Audio Preview"}
                 </p>
+                {currentSong && !hasPreview && (
+                  <span className="hidden xl:inline-flex shrink-0 rounded-full bg-[#430102] px-2 py-0.5 text-[10px] font-bold text-[#EBE0C2]">
+                    Preview tidak tersedia
+                  </span>
+                )}
               </div>
             </div>
           </button>
@@ -162,11 +175,24 @@ export function StickyPlayer({
             <button
               type="button"
               onClick={onTogglePlay}
-              disabled={!currentSong}
-              aria-label={isPlaying ? "Pause" : "Play"}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-105 active:scale-95 disabled:opacity-40"
+              disabled={!currentSong || !hasPreview}
+              title={
+                currentSong && !hasPreview
+                  ? "Preview tidak tersedia"
+                  : isPlaying
+                  ? "Pause"
+                  : "Play"
+              }
+              aria-label={
+                currentSong && !hasPreview
+                  ? "Preview tidak tersedia"
+                  : isPlaying
+                  ? "Pause"
+                  : "Play"
+              }
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {isPlaying ? (
+              {isPlaying && hasPreview ? (
                 <Pause className="h-4 w-4 fill-[#000000]" />
               ) : (
                 <Play className="h-4 w-4 translate-x-[1px] fill-[#000000]" />
@@ -185,33 +211,39 @@ export function StickyPlayer({
           </div>
 
           {/* Flat Solid Seekbar (#000000 track + #EBE0C2 solid fill, ZERO gradients) */}
-          <div className="flex w-full items-center gap-2">
-            <span className="w-8 text-right font-mono text-[10px] text-[#EBE0C2]/60">
-              {formatTime(currentTime)}
-            </span>
-            <div className="relative flex flex-1 items-center">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#000000]">
-                <div
-                  className="h-full rounded-full bg-[#EBE0C2] transition-[width] duration-100"
-                  style={{ width: `${progressPct}%` }}
+          {currentSong && !hasPreview ? (
+            <p className="text-[11px] font-semibold text-[#EBE0C2]/65">
+              Preview tidak tersedia untuk lagu ini
+            </p>
+          ) : (
+            <div className="flex w-full items-center gap-2">
+              <span className="w-8 text-right font-mono text-[10px] text-[#EBE0C2]/60">
+                {formatTime(currentTime)}
+              </span>
+              <div className="relative flex flex-1 items-center">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#000000]">
+                  <div
+                    className="h-full rounded-full bg-[#EBE0C2] transition-[width] duration-100"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={duration || 30}
+                  step={0.1}
+                  value={currentTime}
+                  disabled={!currentSong || !hasPreview}
+                  onChange={(e) => onSeek(Number(e.target.value))}
+                  aria-label="Audio playback progress"
+                  className="melodify-range absolute inset-0 h-full w-full opacity-0 hover:opacity-100 focus:opacity-100"
                 />
               </div>
-              <input
-                type="range"
-                min={0}
-                max={duration || 30}
-                step={0.1}
-                value={currentTime}
-                disabled={!currentSong}
-                onChange={(e) => onSeek(Number(e.target.value))}
-                aria-label="Audio playback progress"
-                className="melodify-range absolute inset-0 h-full w-full opacity-0 hover:opacity-100 focus:opacity-100"
-              />
+              <span className="w-8 font-mono text-[10px] text-[#EBE0C2]/60">
+                {formatTime(duration)}
+              </span>
             </div>
-            <span className="w-8 font-mono text-[10px] text-[#EBE0C2]/60">
-              {formatTime(duration)}
-            </span>
-          </div>
+          )}
         </div>
 
         {/* Right: Volume + Playlist Queue Button */}
