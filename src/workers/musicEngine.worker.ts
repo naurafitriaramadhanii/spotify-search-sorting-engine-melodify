@@ -1,5 +1,6 @@
 import {
   buildAlbumCollection,
+  computeGenreInsights,
   computePopularityInsights,
   executeSearchWithBaseline,
   generateSmartPlaylistGraph,
@@ -18,6 +19,7 @@ import type {
   AlbumSummary,
   CompactDatasetPayload,
   DatasetMeta,
+  GenreInsights,
   GraphAlgorithmType,
   PopularityInsights,
   RecommendedPlaylist,
@@ -30,19 +32,6 @@ import type {
   SortFieldKey,
   SortMetrics,
 } from "@/types/music";
-
-/**
- * Dedicated Client-Side Web Worker for Melodify (65,795 Enriched Tracks)
- * ----------------------------------------------------------------------
- * Executes all heavy operations off the main thread:
- *   - Hydrating all 65,795 tracks from /data/tracks.min.json
- *   - Indexing Trie + Merge-Sorted Binary Search Tables
- *   - Computing Popularity Insights (distribution, tiers, top songs)
- *   - Grouping Albums strictly by (album, artist) + paginated search/sort
- *   - Sorting by Popularity, Release Year (numeric YYYYMMDD), or 8 Audio Features
- *   - Filtering by Release Year range & MP3 preview availability
- *   - Generating Spotify-style Auto Graph Playlists
- */
 
 export type WorkerRequest =
   | { id: number; type: "INIT"; dataUrl: string; pageSize: number; albumPageSize: number }
@@ -57,6 +46,7 @@ export type WorkerRequest =
       onlyWithPreview: boolean;
       minYear: number | null;
       maxYear: number | null;
+      genre: string | null;
     }
   | {
       id: number;
@@ -66,6 +56,7 @@ export type WorkerRequest =
       onlyWithPreview: boolean;
       minYear: number | null;
       maxYear: number | null;
+      genre: string | null;
     }
   | {
       id: number;
@@ -82,6 +73,7 @@ export type WorkerRequest =
       sortBy: AlbumSortKey;
       onlyMultiTrack: boolean;
       query: string;
+      genre: string | null;
     }
   | {
       id: number;
@@ -118,6 +110,7 @@ export type WorkerResponse =
       indexBuildMs: number;
       recommendedPlaylists: RecommendedPlaylist[];
       popularityInsights: PopularityInsights;
+      genreInsights: GenreInsights;
       albums: AlbumSummary[];
       totalAlbums: number;
       availableYears: number[];
@@ -173,7 +166,6 @@ let trieIndex: MusicTrie | null = null;
 let binaryIndex: MusicBinarySearchIndex | null = null;
 let albumStore: AlbumIndexStore | null = null;
 
-// Cache sorted album lists by sort key so pagination & filtering remain instant
 const sortedAlbumCache = new Map<AlbumSortKey, AlbumSummary[]>();
 
 function getSortedAlbums(sortBy: AlbumSortKey): AlbumSummary[] {
@@ -191,14 +183,15 @@ function queryAlbumsPage(
   pageSize: number,
   sortBy: AlbumSortKey,
   onlyMultiTrack: boolean,
-  rawQuery: string
+  rawQuery: string,
+  genreFilter: string | null
 ): { albums: AlbumSummary[]; totalAlbums: number } {
   const source = getSortedAlbums(sortBy);
   const q = rawQuery.trim().toLowerCase();
   const start = (page - 1) * pageSize;
   const end = start + pageSize;
 
-  if (!onlyMultiTrack && !q) {
+  if (!onlyMultiTrack && !q && !genreFilter) {
     return {
       albums: source.slice(start, end),
       totalAlbums: source.length,
@@ -211,6 +204,7 @@ function queryAlbumsPage(
   for (let i = 0; i < source.length; i++) {
     const alb = source[i];
     if (onlyMultiTrack && alb.trackCount < 2) continue;
+    if (genreFilter && alb.genre !== genreFilter) continue;
     if (
       q &&
       !alb.album.toLowerCase().includes(q) &&
@@ -233,11 +227,12 @@ function sliceFilteredPage(
   pageSize: number,
   onlyWithPreview: boolean,
   minYear: number | null,
-  maxYear: number | null
+  maxYear: number | null,
+  genreFilter: string | null
 ): { songs: Song[]; totalItems: number } {
   const hasYearFilter = minYear !== null || maxYear !== null;
 
-  if (!onlyWithPreview && !hasYearFilter) {
+  if (!onlyWithPreview && !hasYearFilter && !genreFilter) {
     const start = (page - 1) * pageSize;
     return {
       songs: source.slice(start, start + pageSize),
@@ -253,6 +248,7 @@ function sliceFilteredPage(
   for (let i = 0; i < source.length; i++) {
     const s = source[i];
     if (onlyWithPreview && !s.preview) continue;
+    if (genreFilter && s.genre !== genreFilter) continue;
     if (hasYearFilter) {
       if (s.year === null) continue;
       if (minYear !== null && s.year < minYear) continue;
@@ -300,48 +296,50 @@ function pickVibeSeed(
   return fallback;
 }
 
-function buildCuratedGraphPlaylists(
+function buildCuratedGenrePlaylists(
   songs: readonly Song[],
   playlistLength = 10,
   seedOffset = 0
 ): RecommendedPlaylist[] {
   const used = new Set<number>();
 
-  const energySeed = pickVibeSeed(
+  // 1. Pop & Rock Hits Mix
+  const popRockSeed = pickVibeSeed(
     songs,
     used,
     (s) =>
-      (s.energy ?? 0) >= 0.78 &&
-      (s.danceability ?? 0) >= 0.62 &&
-      (s.loudness ?? -60) > -7,
+      (s.genre === "Pop" || s.genre === "Rock") &&
+      (s.energy ?? 0) >= 0.65 &&
+      (s.popularity ?? 0) >= 50,
     seedOffset
   );
-  const energyGraph = generateSmartPlaylistGraph(songs, energySeed, {
+  const popRockGraph = generateSmartPlaylistGraph(songs, popRockSeed, {
     playlistLength,
     algorithm: "dijkstra",
     metric: "euclidean",
   });
 
-  const grooveSeed = pickVibeSeed(
+  // 2. Hip Hop & Rap Pulse
+  const hipHopSeed = pickVibeSeed(
     songs,
     used,
-    (s) => (s.valence ?? 0) >= 0.72 && (s.danceability ?? 0) >= 0.74,
-    seedOffset + 3
+    (s) => s.genre === "Hip Hop/Rap" && (s.danceability ?? 0) >= 0.65,
+    seedOffset + 2
   );
-  const grooveGraph = generateSmartPlaylistGraph(songs, grooveSeed, {
+  const hipHopGraph = generateSmartPlaylistGraph(songs, hipHopSeed, {
     playlistLength,
     algorithm: "dijkstra",
     metric: "euclidean",
   });
 
+  // 3. R&B, Soul & Acoustic Chill
   const chillSeed = pickVibeSeed(
     songs,
     used,
     (s) =>
-      (s.acousticness ?? 0) >= 0.65 &&
-      (s.energy ?? 1) <= 0.48 &&
-      (s.valence ?? 1) <= 0.55,
-    seedOffset + 5
+      (s.genre === "R&B/Soul" || s.genre === "Folk/Acoustic") &&
+      (s.energy ?? 1) <= 0.62,
+    seedOffset + 4
   );
   const chillGraph = generateSmartPlaylistGraph(songs, chillSeed, {
     playlistLength,
@@ -349,17 +347,16 @@ function buildCuratedGraphPlaylists(
     metric: "cosine",
   });
 
-  const lateNightSeed = pickVibeSeed(
+  // 4. Electronic, Dance & Asian Pop Mix
+  const danceSeed = pickVibeSeed(
     songs,
     used,
     (s) =>
-      (s.energy ?? 0) >= 0.55 &&
-      (s.energy ?? 1) <= 0.8 &&
-      (s.valence ?? 1) <= 0.42 &&
-      (s.danceability ?? 0) >= 0.58,
-    seedOffset + 7
+      (s.genre === "Electronic/Dance" || s.genre === "Asian Pop") &&
+      (s.danceability ?? 0) >= 0.6,
+    seedOffset + 6
   );
-  const lateNightGraph = generateSmartPlaylistGraph(songs, lateNightSeed, {
+  const danceGraph = generateSmartPlaylistGraph(songs, danceSeed, {
     playlistLength,
     algorithm: "bfs",
     metric: "euclidean",
@@ -367,36 +364,40 @@ function buildCuratedGraphPlaylists(
 
   return [
     {
-      id: "mix-energy",
+      id: "mix-pop-rock",
       badge: "DAILY MIX 01",
-      title: "High Energy Pulse",
-      subtitle: `Berawal dari "${energySeed.name}" (${energySeed.artist}) • Transisi beat energik otomatis via Graph Dijkstra.`,
+      title: "Pop & Rock Essentials",
+      subtitle: `Berawal dari "${popRockSeed.name}" oleh ${popRockSeed.artist} dengan transisi lagu seirama.`,
+      genreTag: popRockSeed.genre || "Pop & Rock",
       theme: "strawberry",
-      graph: energyGraph,
+      graph: popRockGraph,
     },
     {
-      id: "mix-groove",
+      id: "mix-hiphop",
       badge: "DAILY MIX 02",
-      title: "Feel-Good Dance Mix",
-      subtitle: `Berawal dari "${grooveSeed.name}" (${grooveSeed.artist}) • Mood ceria & danceability seirama.`,
+      title: "Hip Hop & Rap Pulse",
+      subtitle: `Berawal dari "${hipHopSeed.name}" oleh ${hipHopSeed.artist} dengan beat dan ritme senada.`,
+      genreTag: hipHopSeed.genre || "Hip Hop/Rap",
       theme: "eggplant",
-      graph: grooveGraph,
+      graph: hipHopGraph,
     },
     {
       id: "mix-chill",
       badge: "DAILY MIX 03",
-      title: "Midnight Acoustic Chill",
-      subtitle: `Berawal dari "${chillSeed.name}" (${chillSeed.artist}) • Nuansa akustik lembut via Cosine Graph.`,
+      title: "R&B & Acoustic Chill",
+      subtitle: `Berawal dari "${chillSeed.name}" oleh ${chillSeed.artist} untuk suasana santai.`,
+      genreTag: chillSeed.genre || "R&B/Soul",
       theme: "whale",
       graph: chillGraph,
     },
     {
-      id: "mix-moody",
+      id: "mix-dance",
       badge: "DISCOVER RADIO",
-      title: "After Hours Mood",
-      subtitle: `Berawal dari "${lateNightSeed.name}" (${lateNightSeed.artist}) • Eksplorasi kemiripan audio via Graph BFS.`,
+      title: "Dance & Asian Pop Mix",
+      subtitle: `Berawal dari "${danceSeed.name}" oleh ${danceSeed.artist} penuh energi ceria.`,
+      genreTag: danceSeed.genre || "Electronic/Dance",
       theme: "siesta",
-      graph: lateNightGraph,
+      graph: danceGraph,
     },
   ];
 }
@@ -409,20 +410,18 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const t0 = performance.now();
       const response = await fetch(msg.dataUrl);
       if (!response.ok) {
-        throw new Error(`Failed to fetch dataset (${response.status})`);
+        throw new Error(`Gagal memuat katalog musik (${response.status})`);
       }
       const payload = (await response.json()) as CompactDatasetPayload;
       const hydrated = hydrateCompactDataset(payload);
       allSongs = hydrated.songs;
 
-      // Build Trie & Merge-Sorted Binary Search Index over all 65,795 rows
       trieIndex = new MusicTrie(allSongs);
       binaryIndex = new MusicBinarySearchIndex(allSongs);
 
-      // Compute exact Popularity Insights across all 65,795 rows
       const popularityInsights = computePopularityInsights(allSongs, 25);
+      const genreInsights = computeGenreInsights(allSongs);
 
-      // Build Album Collection grouped strictly by (album, artist)
       sortedAlbumCache.clear();
       albumStore = buildAlbumCollection(allSongs);
       const initialAlbumsPage = queryAlbumsPage(
@@ -430,10 +429,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         msg.albumPageSize,
         "tracks",
         true,
-        ""
+        "",
+        null
       );
 
-      // Extract unique sorted release years descending for the Year filter dropdown
       const yearSet = new Set<number>();
       for (let i = 0; i < allSongs.length; i++) {
         const y = allSongs[i].year;
@@ -444,16 +443,16 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         (a, b) => b - a
       );
 
-      // Default sort: Popularity Highest -> Lowest using manual Merge Sort
       const initialSort = mergeSortSongs(allSongs, "popularity", "desc");
       activeSortedSongs = initialSort.songs;
 
-      const recommendedPlaylists = buildCuratedGraphPlaylists(allSongs, 10, 0);
+      const recommendedPlaylists = buildCuratedGenrePlaylists(allSongs, 10, 0);
       const pageData = sliceFilteredPage(
         activeSortedSongs,
         1,
         msg.pageSize,
         false,
+        null,
         null,
         null
       );
@@ -471,6 +470,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         indexBuildMs,
         recommendedPlaylists,
         popularityInsights,
+        genreInsights,
         albums: initialAlbumsPage.albums,
         totalAlbums: initialAlbumsPage.totalAlbums,
         availableYears,
@@ -492,7 +492,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         msg.pageSize,
         msg.onlyWithPreview,
         msg.minYear,
-        msg.maxYear
+        msg.maxYear,
+        msg.genre
       );
 
       const out: WorkerResponse = {
@@ -513,7 +514,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         msg.pageSize,
         msg.onlyWithPreview,
         msg.minYear,
-        msg.maxYear
+        msg.maxYear,
+        msg.genre
       );
       const out: WorkerResponse = {
         id: msg.id,
@@ -527,7 +529,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
 
     if (msg.type === "SEARCH") {
       if (!trieIndex || !binaryIndex) {
-        throw new Error("Search index is still initializing.");
+        throw new Error("Katalog pencarian sedang disiapkan.");
       }
       const result = executeSearchWithBaseline(
         msg.algorithm,
@@ -552,7 +554,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         msg.pageSize,
         msg.sortBy,
         msg.onlyMultiTrack,
-        msg.query
+        msg.query,
+        msg.genre
       );
       const out: WorkerResponse = {
         id: msg.id,
@@ -588,7 +591,6 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       for (let i = 0; i < indices.length; i++) {
         rawTracks[i] = allSongs[indices[i]];
       }
-      // Order album tracklist by popularity descending so standout tracks surface clearly
       const tracks = mergeSortGeneric(
         rawTracks,
         (a, b) => (b.popularity ?? -1) - (a.popularity ?? -1)
@@ -598,12 +600,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         ...summary,
         tracks,
       };
-      const out: WorkerResponse = {
+      self.postMessage({
         id: msg.id,
         type: "ALBUM_DETAIL_RESULT",
         detail,
-      };
-      self.postMessage(out);
+      } satisfies WorkerResponse);
       return;
     }
 
@@ -630,41 +631,39 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         id: msg.playlistId,
         badge: msg.badge,
         title: msg.title,
-        subtitle: `Disusun otomatis dari "${finalSeed.name}" (${finalSeed.artist || "Unknown Artist"}) • ${graph.smoothnessScore}% kemiripan fitur audio.`,
+        subtitle: `Disusun otomatis dari "${finalSeed.name}" oleh ${finalSeed.artist || "Unknown Artist"} dengan nuansa yang selaras.`,
+        genreTag: finalSeed.genre || "Mix",
         theme: "strawberry",
         graph,
       };
 
-      const out: WorkerResponse = {
+      self.postMessage({
         id: msg.id,
         type: "PLAYLIST_UPDATED",
         playlist,
-      };
-      self.postMessage(out);
+      } satisfies WorkerResponse);
       return;
     }
 
     if (msg.type === "SHUFFLE_RECOMMENDATIONS") {
       const offset = Math.floor(Math.random() * 25) + 1;
-      const recommendedPlaylists = buildCuratedGraphPlaylists(
+      const recommendedPlaylists = buildCuratedGenrePlaylists(
         allSongs,
         msg.playlistLength,
         offset
       );
-      const out: WorkerResponse = {
+      self.postMessage({
         id: msg.id,
         type: "RECOMMENDATIONS_SHUFFLED",
         recommendedPlaylists,
-      };
-      self.postMessage(out);
+      } satisfies WorkerResponse);
       return;
     }
   } catch (err) {
-    const out: WorkerResponse = {
+    self.postMessage({
       id: msg.id,
       type: "ERROR",
-      message: err instanceof Error ? err.message : "Unknown worker error",
-    };
-    self.postMessage(out);
+      message: err instanceof Error ? err.message : "Terjadi kesalahan saat memproses data",
+    } satisfies WorkerResponse);
   }
 };

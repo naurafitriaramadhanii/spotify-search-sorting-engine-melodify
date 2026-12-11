@@ -68,16 +68,20 @@ export class MusicTrie {
     }
   }
 
-  // Bangun Trie dari judul lagu, nama artis, dan kata-kata di dalamnya
+  // Bangun Trie dari judul lagu, nama artis, genre, dan kata-kata di dalamnya
   private buildIndex(): void {
     for (let i = 0; i < this.songs.length; i++) {
       const name = cleanText(this.songs[i].name);
       const artist = cleanText(this.songs[i].artist);
+      const genre = cleanText(this.songs[i].genre);
+      const subGenre = cleanText(this.songs[i].genre_detail);
 
       this.insert(name, i);
       this.insert(artist, i);
+      if (genre) this.insert(genre, i);
+      if (subGenre) this.insert(subGenre, i);
 
-      const words = `${name} ${artist}`.split(" ");
+      const words = `${name} ${artist} ${genre}`.split(" ");
       for (let w = 0; w < words.length; w++) {
         if (words[w].length >= 2) {
           this.insert(words[w], i);

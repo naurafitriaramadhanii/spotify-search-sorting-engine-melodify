@@ -6,6 +6,7 @@ import type {
   AlbumSortKey,
   AlbumSummary,
   DatasetMeta,
+  GenreInsights,
   GraphAlgorithmType,
   PopularityInsights,
   RecommendedPlaylist,
@@ -44,7 +45,7 @@ export interface MusicEngineState {
   trieNodeCount: number;
   indexBuildMs: number;
 
-  // Grid, Sorting & Release Year Filter state
+  // Grid, Sorting, Genre & Release Year Filter state
   songs: Song[];
   totalItems: number;
   page: number;
@@ -55,6 +56,7 @@ export interface MusicEngineState {
   onlyWithPreview: boolean;
   minYear: number | null;
   maxYear: number | null;
+  selectedGenre: string | null;
   availableYears: number[];
 
   // Search state
@@ -62,19 +64,21 @@ export interface MusicEngineState {
   searchAlgorithm: SearchAlgorithmType;
   searchResult: SearchResult | null;
 
-  // Popularity Insights (Feature 1)
+  // Dashboard Insights (Genre Pie Chart + Popularity Charts)
   popularityInsights: PopularityInsights | null;
+  genreInsights: GenreInsights | null;
 
-  // Album Collection state (Feature 2)
+  // Album Collection state
   albums: AlbumSummary[];
   totalAlbums: number;
   albumPage: number;
   albumSortBy: AlbumSortKey;
   albumOnlyMultiTrack: boolean;
   albumSearchQuery: string;
+  albumGenre: string | null;
   selectedAlbumDetail: AlbumDetailData | null;
 
-  // Spotify-style Auto Graph Playlists
+  // Spotify-style Auto Playlists
   recommendedPlaylists: RecommendedPlaylist[];
   activePlaylistId: string;
 }
@@ -106,20 +110,23 @@ export function useMusicEngine() {
     onlyWithPreview: false,
     minYear: null,
     maxYear: null,
+    selectedGenre: null,
     availableYears: [],
     searchQuery: "",
     searchAlgorithm: "trie",
     searchResult: null,
     popularityInsights: null,
+    genreInsights: null,
     albums: [],
     totalAlbums: 0,
     albumPage: 1,
     albumSortBy: "tracks",
     albumOnlyMultiTrack: true,
     albumSearchQuery: "",
+    albumGenre: null,
     selectedAlbumDetail: null,
     recommendedPlaylists: [],
-    activePlaylistId: "mix-energy",
+    activePlaylistId: "mix-pop-rock",
   });
 
   const paramsRef = useRef({
@@ -129,9 +136,11 @@ export function useMusicEngine() {
     onlyWithPreview: state.onlyWithPreview,
     minYear: state.minYear,
     maxYear: state.maxYear,
+    selectedGenre: state.selectedGenre,
     albumSortBy: state.albumSortBy,
     albumOnlyMultiTrack: state.albumOnlyMultiTrack,
     albumSearchQuery: state.albumSearchQuery,
+    albumGenre: state.albumGenre,
   });
 
   useEffect(() => {
@@ -142,9 +151,11 @@ export function useMusicEngine() {
       onlyWithPreview: state.onlyWithPreview,
       minYear: state.minYear,
       maxYear: state.maxYear,
+      selectedGenre: state.selectedGenre,
       albumSortBy: state.albumSortBy,
       albumOnlyMultiTrack: state.albumOnlyMultiTrack,
       albumSearchQuery: state.albumSearchQuery,
+      albumGenre: state.albumGenre,
     };
   }, [
     state.sortFeature,
@@ -153,9 +164,11 @@ export function useMusicEngine() {
     state.onlyWithPreview,
     state.minYear,
     state.maxYear,
+    state.selectedGenre,
     state.albumSortBy,
     state.albumOnlyMultiTrack,
     state.albumSearchQuery,
+    state.albumGenre,
   ]);
 
   const postToWorker = useCallback((req: WorkerPayload): number => {
@@ -190,8 +203,9 @@ export function useMusicEngine() {
           trieNodeCount: msg.trieNodeCount,
           indexBuildMs: msg.indexBuildMs,
           recommendedPlaylists: msg.recommendedPlaylists,
-          activePlaylistId: msg.recommendedPlaylists[0]?.id ?? "mix-energy",
+          activePlaylistId: msg.recommendedPlaylists[0]?.id ?? "mix-pop-rock",
           popularityInsights: msg.popularityInsights,
+          genreInsights: msg.genreInsights,
           albums: msg.albums,
           totalAlbums: msg.totalAlbums,
           availableYears: msg.availableYears,
@@ -296,11 +310,11 @@ export function useMusicEngine() {
     worker.onerror = (err) => {
       setState((prev) => ({
         ...prev,
-        error: err.message || "Web Worker encountered an unexpected error.",
+        error: err.message || "Gagal memuat data musik.",
       }));
     };
 
-    const dataUrl = `${window.location.origin}/data/tracks.enriched.json?v=65795`;
+    const dataUrl = `${window.location.origin}/data/tracks.genre.json?v=65795`;
     const id = ++reqIdRef.current;
     worker.postMessage({
       id,
@@ -324,6 +338,7 @@ export function useMusicEngine() {
       onlyWithPreview?: boolean;
       minYear?: number | null;
       maxYear?: number | null;
+      genre?: string | null;
     }) => {
       const nextFeature = opts.feature ?? paramsRef.current.sortFeature;
       const nextDirection = opts.direction ?? paramsRef.current.sortDirection;
@@ -334,6 +349,8 @@ export function useMusicEngine() {
         opts.minYear !== undefined ? opts.minYear : paramsRef.current.minYear;
       const nextMaxYear =
         opts.maxYear !== undefined ? opts.maxYear : paramsRef.current.maxYear;
+      const nextGenre =
+        opts.genre !== undefined ? opts.genre : paramsRef.current.selectedGenre;
 
       const needsResort =
         nextFeature !== paramsRef.current.sortFeature ||
@@ -350,6 +367,7 @@ export function useMusicEngine() {
         onlyWithPreview: nextOnlyPreview,
         minYear: nextMinYear,
         maxYear: nextMaxYear,
+        selectedGenre: nextGenre,
       }));
 
       if (needsResort) {
@@ -363,6 +381,7 @@ export function useMusicEngine() {
           onlyWithPreview: nextOnlyPreview,
           minYear: nextMinYear,
           maxYear: nextMaxYear,
+          genre: nextGenre,
         });
       } else {
         postToWorker({
@@ -372,6 +391,7 @@ export function useMusicEngine() {
           onlyWithPreview: nextOnlyPreview,
           minYear: nextMinYear,
           maxYear: nextMaxYear,
+          genre: nextGenre,
         });
       }
     },
@@ -389,6 +409,7 @@ export function useMusicEngine() {
         onlyWithPreview: paramsRef.current.onlyWithPreview,
         minYear: paramsRef.current.minYear,
         maxYear: paramsRef.current.maxYear,
+        genre: paramsRef.current.selectedGenre,
       });
     },
     [postToWorker]
@@ -427,12 +448,17 @@ export function useMusicEngine() {
       sortBy?: AlbumSortKey;
       onlyMultiTrack?: boolean;
       query?: string;
+      genre?: string | null;
     }) => {
       const nextSortBy = opts.sortBy ?? paramsRef.current.albumSortBy;
       const nextOnlyMulti =
         opts.onlyMultiTrack ?? paramsRef.current.albumOnlyMultiTrack;
       const nextQuery =
-        opts.query !== undefined ? opts.query : paramsRef.current.albumSearchQuery;
+        opts.query !== undefined
+          ? opts.query
+          : paramsRef.current.albumSearchQuery;
+      const nextGenre =
+        opts.genre !== undefined ? opts.genre : paramsRef.current.albumGenre;
       const nextPage = Math.max(1, opts.page ?? 1);
 
       setState((prev) => ({
@@ -442,6 +468,7 @@ export function useMusicEngine() {
         albumSortBy: nextSortBy,
         albumOnlyMultiTrack: nextOnlyMulti,
         albumSearchQuery: nextQuery,
+        albumGenre: nextGenre,
       }));
 
       const id = postToWorker({
@@ -451,6 +478,7 @@ export function useMusicEngine() {
         sortBy: nextSortBy,
         onlyMultiTrack: nextOnlyMulti,
         query: nextQuery,
+        genre: nextGenre,
       });
       latestAlbumReqId.current = id;
     },

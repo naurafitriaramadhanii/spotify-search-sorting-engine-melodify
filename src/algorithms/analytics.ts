@@ -1,6 +1,8 @@
 import type {
   AlbumSortKey,
   AlbumSummary,
+  GenreInsights,
+  GenreStat,
   PopularityBucket,
   PopularityInsights,
   Song,
@@ -9,29 +11,82 @@ import { mergeSortGeneric } from "./sort";
 
 /**
  * ============================================================================
- * ANALITIK POPULARITAS & PENGELOMPOKAN ALBUM (SIMPLE & BASIC)
+ * ANALITIK GENRE, POPULARITAS & PENGELOMPOKAN ALBUM (SIMPLE & BASIC)
  * ============================================================================
- * 1. computePopularityInsights : Hitung rata-rata, tertinggi, median, distribusi
+ * 1. computeGenreInsights      : Hitung jumlah lagu, persentase & rata-rata
+ *                                popularitas per genre — O(N)
+ * 2. computePopularityInsights : Hitung rata-rata, tertinggi, median, distribusi
  *                                10 rentang skor, dan Top Popular Songs — O(N)
- * 2. buildAlbumCollection      : Kelompokkan lagu berdasarkan (album + artist)
- *                                menggunakan Map sederhana — O(N)
- * 3. sortAlbums                : Urutkan album dengan Merge Sort manual — O(M log M)
+ * 3. buildAlbumCollection      : Kelompokkan lagu berdasarkan (album + artist)
+ *                                beserta genre utamanya — O(N)
+ * 4. sortAlbums                : Urutkan album dengan Merge Sort manual — O(M log M)
  */
+
+export function computeGenreInsights(songs: readonly Song[]): GenreInsights {
+  interface GenreAcc {
+    count: number;
+    popSum: number;
+    popCount: number;
+  }
+
+  const map = new Map<string, GenreAcc>();
+  let totalCategorized = 0;
+  let totalUncategorized = 0;
+
+  for (let i = 0; i < songs.length; i++) {
+    const g = songs[i].genre.trim();
+    if (!g) {
+      totalUncategorized++;
+      continue;
+    }
+
+    totalCategorized++;
+    let acc = map.get(g);
+    if (!acc) {
+      acc = { count: 0, popSum: 0, popCount: 0 };
+      map.set(g, acc);
+    }
+    acc.count++;
+    if (songs[i].popularity !== null) {
+      acc.popSum += songs[i].popularity!;
+      acc.popCount++;
+    }
+  }
+
+  const rawStats: GenreStat[] = [];
+  map.forEach((acc, genre) => {
+    const percentage =
+      totalCategorized > 0
+        ? Math.round((acc.count / totalCategorized) * 1000) / 10
+        : 0;
+    const avgPopularity =
+      acc.popCount > 0 ? Math.round((acc.popSum / acc.popCount) * 10) / 10 : null;
+    rawStats.push({ genre, count: acc.count, percentage, avgPopularity });
+  });
+
+  const stats = mergeSortGeneric(rawStats, (a, b) => b.count - a.count);
+
+  return {
+    totalCategorized,
+    totalUncategorized,
+    uniqueGenres: stats.length,
+    stats,
+  };
+}
 
 export function computePopularityInsights(
   songs: readonly Song[],
   topCount = 25
 ): PopularityInsights {
-  // Hitung frekuensi tiap skor popularitas 0..100
   const freq: number[] = new Array(101).fill(0);
   let totalWithScore = 0;
   let sum = 0;
   let highest = 0;
   let lowest = 100;
 
-  let highTier = 0; // 70 - 100
-  let mediumTier = 0; // 40 - 69
-  let lowTier = 0; // 0 - 39
+  let highTier = 0;
+  let mediumTier = 0;
+  let lowTier = 0;
 
   const highCandidates: Song[] = [];
 
@@ -56,7 +111,6 @@ export function computePopularityInsights(
     }
   }
 
-  // Ambil Top Popular Songs memakai Merge Sort manual
   const pool =
     highCandidates.length >= topCount ? highCandidates : songs.slice();
   const sortedTop = mergeSortGeneric(pool, (a, b) => {
@@ -78,7 +132,6 @@ export function computePopularityInsights(
     }
   }
 
-  // Hitung median dari tabel frekuensi skor 0..100
   let median = 0;
   if (totalWithScore > 0) {
     const half = Math.floor(totalWithScore / 2);
@@ -92,7 +145,6 @@ export function computePopularityInsights(
     }
   }
 
-  // Bentuk 10 bucket distribusi: 0-9, 10-19, ..., 90-100
   const buckets: PopularityBucket[] = [];
   for (let b = 0; b < 10; b++) {
     const min = b * 10;
@@ -128,8 +180,7 @@ export interface AlbumIndexStore {
 }
 
 /**
- * Kelompokkan lagu berdasarkan gabungan (album + artist) agar album dengan judul
- * sama dari artis berbeda tidak pernah tergabung.
+ * Kelompokkan lagu berdasarkan (album + artist) sekaligus menentukan genre utama album.
  */
 export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
   interface AlbumGroup {
@@ -144,6 +195,7 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
     popSum: number;
     popCount: number;
     maxPop: number | null;
+    genreCounts: Map<string, number>;
   }
 
   const groups = new Map<string, AlbumGroup>();
@@ -158,6 +210,9 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
 
     let group = groups.get(id);
     if (!group) {
+      const genreCounts = new Map<string, number>();
+      if (song.genre) genreCounts.set(song.genre, 1);
+
       group = {
         id,
         album: albumName,
@@ -170,11 +225,18 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
         popSum: song.popularity ?? 0,
         popCount: song.popularity !== null ? 1 : 0,
         maxPop: song.popularity,
+        genreCounts,
       };
       groups.set(id, group);
     } else {
       group.trackIndices.push(i);
       if (!group.img && song.img) group.img = song.img;
+      if (song.genre) {
+        group.genreCounts.set(
+          song.genre,
+          (group.genreCounts.get(song.genre) ?? 0) + 1
+        );
+      }
 
       if (song.releaseDateNum !== null && song.releaseDateNum > group.releaseDateNum) {
         group.releaseDateNum = song.releaseDateNum;
@@ -197,10 +259,20 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
   const albumById = new Map<string, AlbumSummary>();
 
   groups.forEach((g) => {
+    let dominantGenre = "";
+    let bestGenreCount = 0;
+    g.genreCounts.forEach((count, genre) => {
+      if (count > bestGenreCount) {
+        bestGenreCount = count;
+        dominantGenre = genre;
+      }
+    });
+
     const summary: AlbumSummary = {
       id: g.id,
       album: g.album,
       artist: g.artist,
+      genre: dominantGenre,
       img: g.img,
       trackCount: g.trackIndices.length,
       year: g.year,
@@ -217,9 +289,6 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
   return { albums, trackIndicesByAlbumId, albumById };
 }
 
-/**
- * Urutkan daftar album menggunakan Merge Sort manual.
- */
 export function sortAlbums(
   albums: readonly AlbumSummary[],
   sortKey: AlbumSortKey

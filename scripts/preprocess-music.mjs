@@ -1,27 +1,23 @@
 /**
- * Melodify Enriched Dataset Preprocessing & Optimization Script
- * -------------------------------------------------------------
- * Reads ALL 65,795 rows of `Music_enriched.csv` (25 columns) without dropping
- * rows arbitrarily or fabricating missing values:
- *   - Preserves existing audio features & track metadata
- *   - Parses `popularity`, `duration_ms`, `album`, `year`, and `release_date`
- *   - Safely encodes sentinel `-1.0` audio features and `"no"` URLs as null / ""
- *   - Uses artist & album string-table dictionary encoding + URL prefix factoring
- *     so ALL 65,795 tracks stay compact for fast Vercel CDN & Web Worker loading.
+ * Melodify Enriched + Genre Dataset Preprocessing Script
+ * ------------------------------------------------------
+ * Reads ALL 65,795 rows of `Music_enriched_genre (3).csv` (28 columns)
+ * without dropping rows arbitrarily or fabricating missing values:
+ *   - Preserves all audio features, popularity, duration_ms, album, year, release_date
+ *   - Parses `genre` and `genre_detail`
+ *   - Normalizes both `M/D/YYYY` and `YYYY-MM-DD` release dates cleanly to `YYYY-MM-DD`
+ *   - Encodes artists, albums, genres, and sub-genres in compact dictionaries
  *
- * Output: `public/data/tracks.min.json`
- *
- * Usage:
- *   npm run preprocess
+ * Output: `public/data/tracks.genre.json`
  */
 
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
-const ENRICHED_CSV_PATH = path.join(ROOT, "Music_enriched.csv");
+const GENRE_CSV_PATH = path.join(ROOT, "Music_enriched_genre (3).csv");
 const OUT_DIR = path.join(ROOT, "public", "data");
-const OUT_FILE = path.join(OUT_DIR, "tracks.enriched.json");
+const OUT_FILE = path.join(OUT_DIR, "tracks.genre.json");
 
 const IMG_PREFIX = "https://i.scdn.co/image/";
 const PREVIEW_PREFIX = "https://p.scdn.co/mp3-preview/";
@@ -97,15 +93,61 @@ function parseDurationMs(raw) {
   return val;
 }
 
-function parseYear(rawYear, rawReleaseDate) {
+/**
+ * Normalizes both `M/D/YYYY` (e.g. "9/4/2020") and `YYYY-MM-DD` (e.g. "2020-09-04")
+ * into consistent ISO `YYYY-MM-DD` strings.
+ */
+function normalizeReleaseDate(rawDate) {
+  const s = (rawDate || "").trim();
+  if (!s) return "";
+
+  if (s.includes("/")) {
+    const parts = s.split("/");
+    if (parts.length === 3) {
+      const m = parseInt(parts[0], 10);
+      const d = parseInt(parts[1], 10);
+      const y = parseInt(parts[2], 10);
+      if (
+        Number.isFinite(y) &&
+        y >= 1800 &&
+        y <= 2035 &&
+        Number.isFinite(m) &&
+        m >= 1 &&
+        m <= 12 &&
+        Number.isFinite(d) &&
+        d >= 1 &&
+        d <= 31
+      ) {
+        const mm = m < 10 ? `0${m}` : `${m}`;
+        const dd = d < 10 ? `0${d}` : `${d}`;
+        return `${y}-${mm}-${dd}`;
+      }
+    }
+  }
+
+  if (s.includes("-")) {
+    const parts = s.split("-");
+    const y = parseInt(parts[0], 10);
+    if (Number.isFinite(y) && y >= 1800 && y <= 2035) {
+      const m = parts[1] ? parseInt(parts[1], 10) : 1;
+      const d = parts[2] ? parseInt(parts[2], 10) : 1;
+      const mm = Number.isFinite(m) && m >= 1 && m <= 12 ? (m < 10 ? `0${m}` : `${m}`) : "01";
+      const dd = Number.isFinite(d) && d >= 1 && d <= 31 ? (d < 10 ? `0${d}` : `${d}`) : "01";
+      return `${y}-${mm}-${dd}`;
+    }
+  }
+
+  return s;
+}
+
+function parseYear(rawYear, isoReleaseDate) {
   const ys = (rawYear || "").trim();
   if (ys) {
     const y = parseInt(ys, 10);
     if (Number.isFinite(y) && y >= 1800 && y <= 2035) return y;
   }
-  const rs = (rawReleaseDate || "").trim();
-  if (rs.length >= 4) {
-    const y = parseInt(rs.slice(0, 4), 10);
+  if (isoReleaseDate.length >= 4) {
+    const y = parseInt(isoReleaseDate.slice(0, 4), 10);
     if (Number.isFinite(y) && y >= 1800 && y <= 2035) return y;
   }
   return null;
@@ -113,16 +155,16 @@ function parseYear(rawYear, rawReleaseDate) {
 
 function main() {
   const startTime = performance.now();
-  if (!fs.existsSync(ENRICHED_CSV_PATH)) {
-    throw new Error(`Missing dataset file: ${ENRICHED_CSV_PATH}`);
+  if (!fs.existsSync(GENRE_CSV_PATH)) {
+    throw new Error(`Missing dataset file: ${GENRE_CSV_PATH}`);
   }
 
-  console.log(`[preprocess] Reading ${ENRICHED_CSV_PATH}...`);
-  const raw = fs.readFileSync(ENRICHED_CSV_PATH, "utf8");
+  console.log(`[preprocess] Reading ${GENRE_CSV_PATH}...`);
+  const raw = fs.readFileSync(GENRE_CSV_PATH, "utf8");
   const lines = raw.split(/\r?\n/);
 
   if (lines.length < 2) {
-    throw new Error("Music_enriched.csv appears empty.");
+    throw new Error("CSV file appears empty.");
   }
 
   const header = parseCsvLine(lines[0]).map((h) => h.trim());
@@ -147,10 +189,12 @@ function main() {
     "album",
     "year",
     "release_date",
+    "genre",
+    "genre_detail",
   ];
   for (const col of requiredCols) {
     if (colIdx[col] === undefined) {
-      throw new Error(`Missing required column in Music_enriched.csv: ${col}`);
+      throw new Error(`Missing required column: ${col}`);
     }
   }
 
@@ -158,30 +202,27 @@ function main() {
   const artistToIdx = new Map();
   const albums = [];
   const albumToIdx = new Map();
+  const genres = [];
+  const genreToIdx = new Map();
+  const genreDetails = [];
+  const genreDetailToIdx = new Map();
   const albumArtistCounts = new Map();
 
-  function internArtist(val) {
+  function intern(list, map, val) {
     if (!val) return -1;
-    let id = artistToIdx.get(val);
+    let id = map.get(val);
     if (id === undefined) {
-      id = artists.length;
-      artists.push(val);
-      artistToIdx.set(val, id);
+      id = list.length;
+      list.push(val);
+      map.set(val, id);
     }
     return id;
   }
 
   function internAlbum(albumName, songName) {
     if (!albumName) return -1;
-    // Sentinel -2 saves dictionary space when album title equals single track title
     if (albumName === songName) return -2;
-    let id = albumToIdx.get(albumName);
-    if (id === undefined) {
-      id = albums.length;
-      albums.push(albumName);
-      albumToIdx.set(albumName, id);
-    }
-    return id;
+    return intern(albums, albumToIdx, albumName);
   }
 
   const tracks = [];
@@ -189,6 +230,7 @@ function main() {
   let withPreviewCount = 0;
   let withCoverCount = 0;
   let withPopularityCount = 0;
+  let withGenreCount = 0;
   let minYear = Infinity;
   let maxYear = -Infinity;
 
@@ -204,7 +246,9 @@ function main() {
     const rawPreview = (cols[colIdx.preview] || "").trim();
     const rawImg = (cols[colIdx.img] || "").trim();
     const album = (cols[colIdx.album] || "").trim();
-    const releaseDate = (cols[colIdx.release_date] || "").trim();
+    const releaseDate = normalizeReleaseDate(cols[colIdx.release_date]);
+    const genre = (cols[colIdx.genre] || "").trim();
+    const genreDetail = (cols[colIdx.genre_detail] || "").trim();
 
     const danceability = parseUnitAudioFeature(cols[colIdx.danceability]);
     const energy = parseUnitAudioFeature(cols[colIdx.energy]);
@@ -213,7 +257,6 @@ function main() {
     const instrumentalness = parseUnitAudioFeature(cols[colIdx.instrumentalness]);
     const liveness = parseUnitAudioFeature(cols[colIdx.liveness]);
     const valence = parseUnitAudioFeature(cols[colIdx.valence]);
-    // Sentinel check: if danceability & energy & valence are all null (-1.0 row), loudness -1.0 is also sentinel
     const allAudioMissing =
       danceability === null && energy === null && valence === null;
     const loudness = parseLoudnessFeature(cols[colIdx.loudness], allAudioMissing);
@@ -223,6 +266,7 @@ function main() {
     const year = parseYear(cols[colIdx.year], releaseDate);
 
     if (popularity !== null) withPopularityCount++;
+    if (genre) withGenreCount++;
     if (year !== null) {
       if (year < minYear) minYear = year;
       if (year > maxYear) maxYear = year;
@@ -257,8 +301,10 @@ function main() {
       albumArtistCounts.set(key, (albumArtistCounts.get(key) || 0) + 1);
     }
 
-    const artistIdx = internArtist(artist);
+    const artistIdx = intern(artists, artistToIdx, artist);
     const albumIdx = internAlbum(album, name);
+    const genreIdx = intern(genres, genreToIdx, genre);
+    const genreDetailIdx = intern(genreDetails, genreDetailToIdx, genreDetail);
 
     tracks.push([
       spotifyId,
@@ -279,6 +325,8 @@ function main() {
       durationMs,
       year,
       releaseDate,
+      genreIdx,
+      genreDetailIdx,
     ]);
   }
 
@@ -289,12 +337,14 @@ function main() {
 
   const payload = {
     meta: {
-      sourceFile: "Music_enriched.csv",
+      sourceFile: "Music_enriched_genre (3).csv",
       sourceRows,
       exportedCount: tracks.length,
       uniqueArtists: artists.length,
       uniqueAlbums: albumArtistCounts.size,
       multiTrackAlbums,
+      uniqueGenres: genres.length,
+      withGenreCount,
       withPreviewCount,
       withCoverCount,
       withPopularityCount,
@@ -317,6 +367,8 @@ function main() {
     },
     artists,
     albums,
+    genres,
+    genreDetails,
     tracks,
   };
 
@@ -330,9 +382,10 @@ function main() {
     `[preprocess] Done in ${elapsedMs}ms!\n` +
       `  Source rows         : ${sourceRows.toLocaleString()}\n` +
       `  Exported rows       : ${tracks.length.toLocaleString()} (100% preserved)\n` +
+      `  Unique genres       : ${genres.length} (${withGenreCount.toLocaleString()} tracks categorized)\n` +
+      `  Unique sub-genres   : ${genreDetails.length.toLocaleString()}\n` +
       `  Unique artists      : ${artists.length.toLocaleString()}\n` +
       `  Unique albums (A+A) : ${albumArtistCounts.size.toLocaleString()} (${multiTrackAlbums.toLocaleString()} multi-track)\n` +
-      `  With cover / preview: ${withCoverCount.toLocaleString()} / ${withPreviewCount.toLocaleString()}\n` +
       `  Year range          : ${payload.meta.minYear} - ${payload.meta.maxYear}\n` +
       `  Output file         : ${OUT_FILE} (${sizeMB} MB raw, ~${(parseFloat(sizeMB) * 0.28).toFixed(2)} MB gzipped)`
   );

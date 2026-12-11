@@ -10,7 +10,12 @@ import {
   X,
 } from "lucide-react";
 import { ALBUM_PAGE_SIZE } from "@/hooks/useMusicEngine";
-import type { AlbumSortKey, AlbumSummary, DatasetMeta } from "@/types/music";
+import type {
+  AlbumSortKey,
+  AlbumSummary,
+  DatasetMeta,
+  GenreStat,
+} from "@/types/music";
 
 interface AlbumsViewProps {
   albums: AlbumSummary[];
@@ -19,6 +24,8 @@ interface AlbumsViewProps {
   sortBy: AlbumSortKey;
   onlyMultiTrack: boolean;
   searchQuery: string;
+  selectedGenre: string | null;
+  genreStats: GenreStat[];
   isLoading: boolean;
   meta: DatasetMeta | null;
   onQueryChange: (opts: {
@@ -26,6 +33,7 @@ interface AlbumsViewProps {
     sortBy?: AlbumSortKey;
     onlyMultiTrack?: boolean;
     query?: string;
+    genre?: string | null;
   }) => void;
   onSelectAlbum: (album: AlbumSummary) => void;
 }
@@ -37,6 +45,8 @@ export function AlbumsView({
   sortBy,
   onlyMultiTrack,
   searchQuery,
+  selectedGenre,
+  genreStats,
   isLoading,
   meta,
   onQueryChange,
@@ -50,22 +60,22 @@ export function AlbumsView({
       <div className="rounded-[2rem] bg-[#430102] p-6 sm:p-8 shadow-panel">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#220C12] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#EBE0C2]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#220C12] px-3 py-1 text-xs font-bold text-[#EBE0C2]">
               <Disc3 className="h-3.5 w-3.5" />
-              Grouped by Album + Artist
+              Katalog Album
             </span>
             <h1 className="mt-2.5 font-brand text-3xl sm:text-4xl font-extrabold tracking-tight text-[#EBE0C2]">
-              Album Collection
+              Koleksi Album
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-[#EBE0C2]/75">
               {meta
-                ? `${meta.uniqueAlbums.toLocaleString()} album unik (${meta.multiTrackAlbums.toLocaleString()} album multi-track) dikelompokkan ketat berdasarkan pasangan album + artis.`
-                : "Jelajahi koleksi album Spotify yang dikelompokkan berdasarkan album dan artis."}
+                ? `Jelajahi ${meta.uniqueAlbums.toLocaleString()} album pilihan berdasarkan artis, genre, dan tahun rilis.`
+                : "Jelajahi koleksi album pilihan berdasarkan artis, genre, dan tahun rilis."}
             </p>
           </div>
 
           <span className="rounded-full bg-[#220C12] px-4 py-2 font-mono text-xs font-bold text-[#EBE0C2]">
-            {totalAlbums.toLocaleString()} album ditampilkan
+            {totalAlbums.toLocaleString()} album
           </span>
         </div>
       </div>
@@ -97,8 +107,29 @@ export function AlbumsView({
           )}
         </div>
 
-        {/* Multi-Track Filter + Sort Options */}
+        {/* Genre Filter + Multi-Track Filter + Sort Options */}
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedGenre ?? ""}
+            onChange={(e) =>
+              onQueryChange({
+                genre: e.target.value || null,
+                page: 1,
+              })
+            }
+            aria-label="Filter album berdasarkan genre"
+            className="rounded-full bg-[#000000] px-4 py-2 text-xs font-bold text-[#EBE0C2] focus:outline-none cursor-pointer"
+          >
+            <option value="" className="bg-[#220C12]">
+              Semua Genre
+            </option>
+            {genreStats.map((g) => (
+              <option key={g.genre} value={g.genre} className="bg-[#220C12]">
+                {g.genre}
+              </option>
+            ))}
+          </select>
+
           <div className="inline-flex rounded-full bg-[#000000] p-1">
             <button
               type="button"
@@ -140,16 +171,16 @@ export function AlbumsView({
             className="rounded-full bg-[#430102] px-4 py-2 text-xs font-bold text-[#EBE0C2] focus:outline-none cursor-pointer"
           >
             <option value="tracks" className="bg-[#220C12]">
-              Sort: Track Terbanyak
+              Urutkan: Lagu Terbanyak
             </option>
             <option value="popularity" className="bg-[#220C12]">
-              Sort: Popularity Tertinggi
+              Urutkan: Popularitas Tertinggi
             </option>
             <option value="newest" className="bg-[#220C12]">
-              Sort: Terbaru → Terlama
+              Urutkan: Terbaru → Terlama
             </option>
             <option value="oldest" className="bg-[#220C12]">
-              Sort: Terlama → Terbaru
+              Urutkan: Terlama → Terbaru
             </option>
           </select>
         </div>
@@ -164,11 +195,27 @@ export function AlbumsView({
       ) : albums.length === 0 ? (
         <div className="rounded-[2rem] bg-[#220C12] py-16 text-center shadow-panel">
           <p className="text-base font-bold text-[#EBE0C2]">
-            Tidak ada album yang cocok untuk &ldquo;{searchQuery}&rdquo;.
+            Tidak ada album yang cocok dengan filter saat ini.
           </p>
           <p className="mt-1 text-xs text-[#EBE0C2]/65">
-            Coba kata kunci lain atau aktifkan tampilan &ldquo;Semua Album&rdquo;.
+            Coba ubah kata kunci pencarian, genre, atau aktifkan &ldquo;Semua Album&rdquo;.
           </p>
+          {(searchQuery || selectedGenre || onlyMultiTrack) && (
+            <button
+              type="button"
+              onClick={() =>
+                onQueryChange({
+                  query: "",
+                  genre: null,
+                  onlyMultiTrack: false,
+                  page: 1,
+                })
+              }
+              className="mt-4 rounded-full bg-[#EBE0C2] px-5 py-2 text-xs font-extrabold text-[#000000]"
+            >
+              Reset Filter Album
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -188,7 +235,7 @@ export function AlbumsView({
                     className="h-full w-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
                   />
                   <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#000000]/85 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#EBE0C2]">
-                    {alb.trackCount} {alb.trackCount === 1 ? "track" : "tracks"}
+                    {alb.trackCount} {alb.trackCount === 1 ? "lagu" : "lagu"}
                   </span>
                 </div>
 
@@ -206,10 +253,15 @@ export function AlbumsView({
                   >
                     {alb.artist}
                   </p>
+                  {alb.genre && (
+                    <p className="mt-1 truncate text-[10px] font-semibold text-[#EBE0C2]/55">
+                      {alb.genre}
+                    </p>
+                  )}
                 </div>
 
                 {/* Release Year & Avg Popularity Footer */}
-                <div className="mt-3 flex items-center justify-between px-0.5 font-mono text-[11px] text-[#EBE0C2]/60">
+                <div className="mt-2.5 flex items-center justify-between px-0.5 font-mono text-[11px] text-[#EBE0C2]/60">
                   <span>{alb.year ?? "—"}</span>
                   {alb.avgPopularity !== null && (
                     <span className="rounded-full bg-[#000000]/55 px-2 py-0.5 text-[10px] font-bold text-[#EBE0C2]">

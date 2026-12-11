@@ -17,31 +17,24 @@ export type GraphAlgorithmType = "dijkstra" | "bfs";
 export type SimilarityMetricType = "euclidean" | "cosine";
 
 export interface Song {
-  /** Compact integer index in the loaded dataset (0..N-1) */
   idx: number;
-  /** Spotify track ID (22-char base62) */
   spotify_id: string;
-  /** Track title */
   name: string;
-  /** Primary artist name (empty string if missing in CSV) */
   artist: string;
-  /** Album name (empty string if missing in CSV) */
   album: string;
-  /** Full Spotify album art URL (https://i.scdn.co/image/...) or empty string */
+  /** Top-level genre from Music_enriched_genre (3).csv (e.g. "Rock", "Pop", "Asian Pop") */
+  genre: string;
+  /** Sub-genre detail from Music_enriched_genre (3).csv (e.g. "k-pop", "cali rap") */
+  genre_detail: string;
   img: string;
-  /** Full Spotify 30s MP3 preview URL (https://p.scdn.co/mp3-preview/...) or empty string */
   preview: string;
-  /** Spotify dataset popularity score (0..100) or null if missing */
   popularity: number | null;
-  /** Track duration in milliseconds or null if missing */
   duration_ms: number | null;
-  /** Numeric release year (e.g. 2020) or null if missing */
   year: number | null;
-  /** Raw ISO release_date string (e.g. "2020-09-04") or empty string */
+  /** Normalized ISO release_date string ("YYYY-MM-DD") or empty string */
   release_date: string;
-  /** Parsed numeric YYYYMMDD key for accurate chronological sorting (null if missing) */
+  /** Numeric YYYYMMDD key for exact chronological sorting */
   releaseDateNum: number | null;
-  /** Numeric Spotify audio features (null if missing / sentinel -1.0 in raw CSV) */
   danceability: number | null;
   energy: number | null;
   loudness: number | null;
@@ -53,29 +46,28 @@ export interface Song {
 }
 
 /**
- * Compact tuple representation stored in public/data/tracks.min.json
- * with dictionary-indexed artist & album tables to keep all 65,795 tracks
- * fast and lightweight for Vercel CDN + client-side Web Worker loading.
- *
+ * Compact dictionary-encoded tuple stored in public/data/tracks.genre.json:
  * [
- *   spotify_id,
- *   name,
- *   artistIdx,        // index in payload.artists (-1 if missing)
- *   albumIdx,         // index in payload.albums (-1 if missing, -2 if identical to name)
- *   imgHash,          // stripped https://i.scdn.co/image/ prefix ("" if missing)
- *   previewHash,      // stripped preview prefix/suffix ("" if missing)
- *   danceability,     // number | null
- *   energy,           // number | null
- *   loudness,         // number | null
- *   speechiness,      // number | null
- *   acousticness,     // number | null
- *   instrumentalness, // number | null
- *   liveness,         // number | null
- *   valence,          // number | null
- *   popularity,       // number | null
- *   duration_ms,      // number | null
- *   year,             // number | null
- *   release_date      // "YYYY-MM-DD" or ""
+ *   0: spotify_id,
+ *   1: name,
+ *   2: artistIdx,        // index in payload.artists (-1 if missing)
+ *   3: albumIdx,         // index in payload.albums (-1 if missing, -2 if equal to name)
+ *   4: imgHash,
+ *   5: previewHash,
+ *   6: danceability,
+ *   7: energy,
+ *   8: loudness,
+ *   9: speechiness,
+ *   10: acousticness,
+ *   11: instrumentalness,
+ *   12: liveness,
+ *   13: valence,
+ *   14: popularity,
+ *   15: duration_ms,
+ *   16: year,
+ *   17: release_date,
+ *   18: genreIdx,        // index in payload.genres (-1 if missing)
+ *   19: genreDetailIdx   // index in payload.genreDetails (-1 if missing)
  * ]
  */
 export type CompactTrackTuple = [
@@ -96,7 +88,9 @@ export type CompactTrackTuple = [
   number | null,
   number | null,
   number | null,
-  string
+  string,
+  number,
+  number
 ];
 
 export interface DatasetMeta {
@@ -106,6 +100,8 @@ export interface DatasetMeta {
   uniqueArtists: number;
   uniqueAlbums: number;
   multiTrackAlbums: number;
+  uniqueGenres: number;
+  withGenreCount: number;
   withPreviewCount: number;
   withCoverCount: number;
   withPopularityCount: number;
@@ -122,13 +118,23 @@ export interface CompactDatasetPayload {
   meta: DatasetMeta;
   artists: string[];
   albums: string[];
+  genres: string[];
+  genreDetails: string[];
   tracks: CompactTrackTuple[];
 }
 
-export interface YearFilterRange {
-  minYear: number | null;
-  maxYear: number | null;
-  label: string;
+export interface GenreStat {
+  genre: string;
+  count: number;
+  percentage: number;
+  avgPopularity: number | null;
+}
+
+export interface GenreInsights {
+  totalCategorized: number;
+  totalUncategorized: number;
+  uniqueGenres: number;
+  stats: GenreStat[];
 }
 
 export interface PopularityBucket {
@@ -147,9 +153,9 @@ export interface PopularityInsights {
   medianPopularity: number;
   buckets: PopularityBucket[];
   tierCounts: {
-    high: number; // 70 - 100
-    medium: number; // 40 - 69
-    low: number; // 0 - 39
+    high: number;
+    medium: number;
+    low: number;
   };
   topSongs: Song[];
 }
@@ -160,6 +166,7 @@ export interface AlbumSummary {
   id: string;
   album: string;
   artist: string;
+  genre: string;
   img: string;
   trackCount: number;
   year: number | null;
@@ -237,6 +244,7 @@ export interface RecommendedPlaylist {
   badge: string;
   title: string;
   subtitle: string;
+  genreTag: string;
   theme: PlaylistThemeKey;
   graph: GraphPlaylistResult;
 }
@@ -289,7 +297,7 @@ export const AUDIO_FEATURE_META: Record<
   danceability: {
     label: "Danceability",
     shortLabel: "Dance",
-    description: "Seberapa cocok ritme dan beat lagu untuk menari (0.0 – 1.0)",
+    description: "Tingkat ritme dan beat lagu untuk menari",
     min: 0,
     max: 1,
     unit: "",
@@ -299,7 +307,7 @@ export const AUDIO_FEATURE_META: Record<
   energy: {
     label: "Energy",
     shortLabel: "Energy",
-    description: "Intensitas, kecepatan dinamika, dan aktivitas audio (0.0 – 1.0)",
+    description: "Intensitas, dinamika, dan tenaga musik",
     min: 0,
     max: 1,
     unit: "",
@@ -309,7 +317,7 @@ export const AUDIO_FEATURE_META: Record<
   valence: {
     label: "Valence",
     shortLabel: "Valence",
-    description: "Positivitas musikal / mood ceria vs melankolis (0.0 – 1.0)",
+    description: "Nuansa mood ceria dibanding melankolis",
     min: 0,
     max: 1,
     unit: "",
@@ -319,7 +327,7 @@ export const AUDIO_FEATURE_META: Record<
   loudness: {
     label: "Loudness",
     shortLabel: "Loud",
-    description: "Tingkat kenyaringan keseluruhan dalam desibel (-60 dB – 0 dB)",
+    description: "Tingkat kenyaringan keseluruhan dalam desibel",
     min: -60,
     max: 0,
     unit: " dB",
@@ -329,7 +337,7 @@ export const AUDIO_FEATURE_META: Record<
   acousticness: {
     label: "Acousticness",
     shortLabel: "Acoustic",
-    description: "Probabilitas lagu menggunakan instrumen akustik (0.0 – 1.0)",
+    description: "Kadar instrumen akustik dalam lagu",
     min: 0,
     max: 1,
     unit: "",
@@ -339,7 +347,7 @@ export const AUDIO_FEATURE_META: Record<
   speechiness: {
     label: "Speechiness",
     shortLabel: "Speech",
-    description: "Keberadaan vokal spoken-word / rap pada track (0.0 – 1.0)",
+    description: "Unsur vokal spoken-word atau rap",
     min: 0,
     max: 1,
     unit: "",
@@ -349,7 +357,7 @@ export const AUDIO_FEATURE_META: Record<
   instrumentalness: {
     label: "Instrumentalness",
     shortLabel: "Instrum",
-    description: "Prediksi minimnya unsur vokal dalam komposisi (0.0 – 1.0)",
+    description: "Dominasi instrumen musik tanpa vokal",
     min: 0,
     max: 1,
     unit: "",
@@ -359,7 +367,7 @@ export const AUDIO_FEATURE_META: Record<
   liveness: {
     label: "Liveness",
     shortLabel: "Live",
-    description: "Deteksi kehadiran audiens / rekaman konser live (0.0 – 1.0)",
+    description: "Nuansa rekaman konser atau audiens langsung",
     min: 0,
     max: 1,
     unit: "",
@@ -382,81 +390,81 @@ export const SORT_FIELD_META: Record<
   popularity: {
     label: "Popularity",
     shortLabel: "Pop",
-    description: "Skor popularitas lagu dari dataset Music_enriched.csv (0 – 100)",
-    descLabel: "Highest → Lowest",
-    ascLabel: "Lowest → Highest",
+    description: "Urutkan lagu berdasarkan tingkat popularitas",
+    descLabel: "Tertinggi → Terendah",
+    ascLabel: "Terendah → Tertinggi",
     formatSongValue: (s) => (s.popularity === null ? "—" : `Pop ${s.popularity}`),
   },
   year: {
     label: "Release Year",
     shortLabel: "Year",
-    description: "Urutan kronologis berdasarkan tanggal rilis & tahun rilis lagu",
-    descLabel: "Newest → Oldest",
-    ascLabel: "Oldest → Newest",
+    description: "Urutkan lagu berdasarkan tahun rilis",
+    descLabel: "Terbaru → Terlama",
+    ascLabel: "Terlama → Terbaru",
     formatSongValue: (s) => (s.year === null ? "—" : String(s.year)),
   },
   danceability: {
     label: AUDIO_FEATURE_META.danceability.label,
     shortLabel: AUDIO_FEATURE_META.danceability.shortLabel,
     description: AUDIO_FEATURE_META.danceability.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.danceability.formatValue(s.danceability),
   },
   energy: {
     label: AUDIO_FEATURE_META.energy.label,
     shortLabel: AUDIO_FEATURE_META.energy.shortLabel,
     description: AUDIO_FEATURE_META.energy.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.energy.formatValue(s.energy),
   },
   valence: {
     label: AUDIO_FEATURE_META.valence.label,
     shortLabel: AUDIO_FEATURE_META.valence.shortLabel,
     description: AUDIO_FEATURE_META.valence.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.valence.formatValue(s.valence),
   },
   loudness: {
     label: AUDIO_FEATURE_META.loudness.label,
     shortLabel: AUDIO_FEATURE_META.loudness.shortLabel,
     description: AUDIO_FEATURE_META.loudness.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.loudness.formatValue(s.loudness),
   },
   acousticness: {
     label: AUDIO_FEATURE_META.acousticness.label,
     shortLabel: AUDIO_FEATURE_META.acousticness.shortLabel,
     description: AUDIO_FEATURE_META.acousticness.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.acousticness.formatValue(s.acousticness),
   },
   speechiness: {
     label: AUDIO_FEATURE_META.speechiness.label,
     shortLabel: AUDIO_FEATURE_META.speechiness.shortLabel,
     description: AUDIO_FEATURE_META.speechiness.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.speechiness.formatValue(s.speechiness),
   },
   instrumentalness: {
     label: AUDIO_FEATURE_META.instrumentalness.label,
     shortLabel: AUDIO_FEATURE_META.instrumentalness.shortLabel,
     description: AUDIO_FEATURE_META.instrumentalness.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.instrumentalness.formatValue(s.instrumentalness),
   },
   liveness: {
     label: AUDIO_FEATURE_META.liveness.label,
     shortLabel: AUDIO_FEATURE_META.liveness.shortLabel,
     description: AUDIO_FEATURE_META.liveness.description,
-    descLabel: "High → Low",
-    ascLabel: "Low → High",
+    descLabel: "Tinggi → Rendah",
+    ascLabel: "Rendah → Tinggi",
     formatSongValue: (s) => AUDIO_FEATURE_META.liveness.formatValue(s.liveness),
   },
 };
@@ -472,8 +480,7 @@ export const AUDIO_FEATURES: AudioFeatureKey[] = [
   "liveness",
 ];
 
-export const SORT_FIELDS: SortFieldKey[] = [
+export const PRIMARY_SORT_FIELDS: Array<"popularity" | "year"> = [
   "popularity",
   "year",
-  ...AUDIO_FEATURES,
 ];

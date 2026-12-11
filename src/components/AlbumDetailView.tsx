@@ -23,6 +23,7 @@ interface AlbumDetailViewProps {
   onPlaySong: (song: Song, queue: Song[]) => void;
   onToggleFavorite: (song: Song) => void;
   onOpenSongDetail: (song: Song) => void;
+  onSelectGenre?: (genre: string) => void;
 }
 
 function formatDurationMs(ms: number | null): string {
@@ -43,6 +44,7 @@ export function AlbumDetailView({
   onPlaySong,
   onToggleFavorite,
   onOpenSongDetail,
+  onSelectGenre,
 }: AlbumDetailViewProps) {
   if (isLoading || !album) {
     return (
@@ -110,14 +112,29 @@ export function AlbumDetailView({
                 <Disc3 className="h-3 w-3" />
                 ALBUM
               </span>
+              {album.genre && (
+                onSelectGenre ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectGenre(album.genre)}
+                    className="rounded-full bg-[#EBE0C2] px-3 py-0.5 text-[10px] font-extrabold text-[#000000] transition-transform hover:scale-105"
+                  >
+                    {album.genre}
+                  </button>
+                ) : (
+                  <span className="rounded-full bg-[#EBE0C2] px-3 py-0.5 text-[10px] font-extrabold text-[#000000]">
+                    {album.genre}
+                  </span>
+                )
+              )}
               {album.year !== null && (
-                <span className="rounded-full bg-[#EBE0C2] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[#000000]">
+                <span className="rounded-full bg-[#220C12] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#EBE0C2]">
                   {album.year}
                 </span>
               )}
               {album.avgPopularity !== null && (
                 <span className="rounded-full bg-[#220C12] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#EBE0C2]">
-                  Avg Popularity {album.avgPopularity}
+                  Rata-rata Pop {album.avgPopularity}
                 </span>
               )}
             </div>
@@ -207,6 +224,7 @@ export function AlbumDetailView({
                 </p>
                 <p className="truncate text-xs text-[#EBE0C2]/65">
                   {song.artist || "Unknown Artist"}
+                  {song.genre ? ` • ${song.genre}` : ""}
                 </p>
               </div>
 

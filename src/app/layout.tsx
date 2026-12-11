@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Melodify — Spotify Music Explorer & Smart Playlist Engine",
+  title: "Melodify — Jelajah Musik & Rekomendasi Playlist",
   description:
-    "Explore 65,000+ Spotify tracks with instant Trie Search, Merge Sort, Favorites, Spotify integration, and automatic Graph-powered playlists.",
+    "Jelajahi ribuan lagu berdasarkan genre, popularitas, album, dan tahun rilis, lengkap dengan dashboard statistik serta playlist otomatis.",
   keywords: [
+    "Melodify",
     "Spotify",
     "Music Explorer",
+    "Genre Dashboard",
     "Smart Playlist",
-    "Trie Search",
-    "Merge Sort",
-    "Graph Recommendation",
     "Next.js",
   ],
 };

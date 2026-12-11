@@ -12,7 +12,6 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import type { AudioSourceMode } from "@/hooks/useAudioPlayer";
 import { getSpotifyTrackUrl, SpotifyIcon } from "@/lib/spotify";
 import type { Song } from "@/types/music";
 
@@ -23,7 +22,6 @@ interface StickyPlayerProps {
   duration: number;
   volume: number;
   isMuted: boolean;
-  sourceMode: AudioSourceMode;
   queueCount: number;
   isCurrentFavorite: boolean;
   onToggleFavoriteCurrent: () => void;
@@ -51,7 +49,6 @@ export function StickyPlayer({
   duration,
   volume,
   isMuted,
-  sourceMode,
   queueCount,
   isCurrentFavorite,
   onToggleFavoriteCurrent,
@@ -103,17 +100,14 @@ export function StickyPlayer({
                 <p className="truncate text-[11px] text-[#EBE0C2]/65">
                   {currentSong
                     ? `${currentSong.artist || "Unknown Artist"}${
+                        currentSong.genre ? ` • ${currentSong.genre}` : ""
+                      }${
                         currentSong.popularity !== null
                           ? ` • Pop ${currentSong.popularity}`
                           : ""
                       }`
                     : "Melodify Audio Preview"}
                 </p>
-                {currentSong && sourceMode !== "idle" && (
-                  <span className="hidden xl:inline-flex shrink-0 rounded-full bg-[#430102] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#EBE0C2]">
-                    {sourceMode === "spotify_mp3" ? "Spotify 30s" : "Vibe Synth"}
-                  </span>
-                )}
               </div>
             </div>
           </button>

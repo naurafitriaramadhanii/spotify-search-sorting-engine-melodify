@@ -8,11 +8,11 @@ import { PAGE_SIZE, useMusicEngine } from "@/hooks/useMusicEngine";
 import type { AlbumSummary, Song, SortFieldKey } from "@/types/music";
 import { AlbumDetailView } from "./AlbumDetailView";
 import { AlbumsView } from "./AlbumsView";
+import { DashboardView } from "./DashboardView";
 import { FavoritesView } from "./FavoritesView";
 import { HeroSection } from "./HeroSection";
 import { Navbar, type ActiveTab } from "./Navbar";
 import { PlaylistQueueDrawer } from "./PlaylistQueueDrawer";
-import { PopularityView } from "./PopularityView";
 import { RecommendedPlaylistsSection } from "./RecommendedPlaylistsSection";
 import { SongCard } from "./SongCard";
 import { SongDetailView } from "./SongDetailView";
@@ -120,12 +120,19 @@ export function MelodifyApp() {
     [engine]
   );
 
+  const handleChangeGenre = useCallback(
+    (genre: string | null) => {
+      engine.applySort({ genre, algorithm: "merge" });
+    },
+    [engine]
+  );
+
   const handleBuildPlaylistFromSong = useCallback(
     (seed: Song) => {
       engine.buildPersonalizedPlaylist(seed, {
         playlistId: "mix-favorites-radio",
         title: `${seed.name} Radio`,
-        badge: "AUTO GRAPH MIX",
+        badge: "PLAYLIST SERUPA",
         playlistLength: 10,
         algorithm: "dijkstra",
         metric: "euclidean",
@@ -146,11 +153,28 @@ export function MelodifyApp() {
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
+  const handleExploreGenre = useCallback(
+    (genre: string) => {
+      setSelectedSong(null);
+      engine.closeAlbumDetail();
+      setActiveTab("discover");
+      engine.applySort({
+        genre,
+        feature: "popularity",
+        direction: "desc",
+        algorithm: "merge",
+      });
+      setTimeout(() => scrollToSection("discover-section"), 100);
+    },
+    [engine, scrollToSection]
+  );
+
   const handleExploreSortedByPopularity = useCallback(() => {
     setSelectedSong(null);
     engine.closeAlbumDetail();
     setActiveTab("discover");
     engine.applySort({
+      genre: null,
       feature: "popularity",
       direction: "desc",
       algorithm: "merge",
@@ -158,9 +182,11 @@ export function MelodifyApp() {
     setTimeout(() => scrollToSection("discover-section"), 100);
   }, [engine, scrollToSection]);
 
+  const genreStats = engine.genreInsights?.stats ?? [];
+
   return (
     <div className="relative min-h-screen pb-28">
-      {/* Top Navbar: Vinyl Logo + Montserrat Brand + Discover / Albums / Popularity / Favorites + Solid Search Bar */}
+      {/* Top Navbar: Vinyl Logo + Montserrat Brand + Discover / Albums / Dashboard / Favorites + Solid Search Bar */}
       <Navbar
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -179,7 +205,7 @@ export function MelodifyApp() {
       <main className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-8">
         {engine.error && (
           <div className="mb-6 rounded-2xl bg-[#430102] px-4 py-3 text-sm text-[#EBE0C2]">
-            Engine notice: {engine.error}
+            Pemberitahuan: {engine.error}
           </div>
         )}
 
@@ -198,6 +224,7 @@ export function MelodifyApp() {
             onToggleFavorite={favs.toggleFavorite}
             onBuildPlaylistFromSong={handleBuildPlaylistFromSong}
             onOpenAlbum={handleOpenAlbumById}
+            onSelectGenre={handleExploreGenre}
           />
         ) : activeTab === "albums" ? (
           /* TAB 2: ALBUMS COLLECTION + ALBUM DETAIL VIEW */
@@ -212,6 +239,7 @@ export function MelodifyApp() {
               onPlaySong={player.playSong}
               onToggleFavorite={favs.toggleFavorite}
               onOpenSongDetail={handleOpenSongDetail}
+              onSelectGenre={handleExploreGenre}
             />
           ) : (
             <AlbumsView
@@ -221,22 +249,26 @@ export function MelodifyApp() {
               sortBy={engine.albumSortBy}
               onlyMultiTrack={engine.albumOnlyMultiTrack}
               searchQuery={engine.albumSearchQuery}
+              selectedGenre={engine.albumGenre}
+              genreStats={genreStats}
               isLoading={engine.isLoadingAlbums || !engine.isReady}
               meta={engine.meta}
               onQueryChange={engine.queryAlbums}
               onSelectAlbum={handleSelectAlbumCard}
             />
           )
-        ) : activeTab === "popularity" ? (
-          /* TAB 3: SONG POPULARITY INSIGHTS & CHARTS */
-          <PopularityView
-            insights={engine.popularityInsights}
+        ) : activeTab === "dashboard" ? (
+          /* TAB 3: GENRE PIE CHART & POPULARITY DASHBOARD */
+          <DashboardView
+            genreInsights={engine.genreInsights}
+            popularityInsights={engine.popularityInsights}
             currentSong={player.currentSong}
             isPlaying={player.isPlaying}
             isFavorite={favs.isFavorite}
             onToggleFavorite={favs.toggleFavorite}
             onPlaySong={player.playSong}
             onOpenSongDetail={handleOpenSongDetail}
+            onExploreGenre={handleExploreGenre}
             onExploreSortedByPopularity={handleExploreSortedByPopularity}
           />
         ) : activeTab === "favorites" ? (
@@ -272,22 +304,24 @@ export function MelodifyApp() {
                 onlyWithPreview={engine.onlyWithPreview}
                 minYear={engine.minYear}
                 maxYear={engine.maxYear}
+                selectedGenre={engine.selectedGenre}
+                genreStats={genreStats}
                 availableYears={engine.availableYears}
                 isSorting={engine.isSorting}
-                metrics={engine.sortMetrics}
                 meta={engine.meta}
                 totalItems={engine.totalItems}
                 onChangeFeature={handleFeatureChange}
                 onToggleDirection={handleToggleDirection}
                 onToggleOnlyPreview={handleToggleOnlyPreview}
                 onChangeYearRange={handleChangeYearRange}
+                onChangeGenre={handleChangeGenre}
               />
 
               {!engine.isReady ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2 font-mono text-xs text-[#EBE0C2]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#EBE0C2]">
                     <span className="h-2 w-2 rounded-full bg-[#EBE0C2] animate-ping" />
-                    Memuat 65.795 lagu Music_enriched.csv, album &amp; statistik popularitas...
+                    Memuat katalog musik Melodify...
                   </div>
                   <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {Array.from({ length: 18 }).map((_, i) => (
@@ -310,12 +344,13 @@ export function MelodifyApp() {
               ) : engine.songs.length === 0 ? (
                 <div className="rounded-[2rem] bg-[#220C12] py-16 text-center shadow-panel">
                   <p className="text-base font-bold text-[#EBE0C2]">
-                    Tidak ada lagu pada kombinasi filter tahun &amp; preview ini.
+                    Tidak ada lagu pada kombinasi filter saat ini.
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       engine.applySort({
+                        genre: null,
                         minYear: null,
                         maxYear: null,
                         onlyWithPreview: false,
@@ -435,7 +470,6 @@ export function MelodifyApp() {
         duration={player.duration}
         volume={player.volume}
         isMuted={player.isMuted}
-        sourceMode={player.sourceMode}
         queueCount={
           player.queue.length ||
           engine.activePlaylist?.graph.playlist.length ||

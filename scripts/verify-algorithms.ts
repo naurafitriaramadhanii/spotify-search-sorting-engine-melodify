@@ -1,12 +1,13 @@
 /**
- * Automated Verification Suite for Melodify Custom Algorithms & Enriched Features
- * -------------------------------------------------------------------------------
- * Verifies correctness & performance across ALL 65,795 tracks of Music_enriched.csv:
+ * Automated Verification Suite for Melodify Custom Algorithms & Genre Features
+ * ----------------------------------------------------------------------------
+ * Verifies correctness & performance across ALL 65,795 tracks of Music_enriched_genre (3).csv:
  *   - Merge Sort & Quick Sort (Popularity, Release Year numeric, Audio Features, null-safe)
- *   - Trie & Binary Search vs Linear Search
+ *   - Trie & Binary Search vs Linear Search (including Genre search)
  *   - Weighted Graph (Dijkstra & BFS) with nullable-safe audio features
+ *   - Genre Insights (19 top-level genres for Pie Chart Dashboard)
  *   - Popularity Insights (distribution buckets, overview metrics, top songs)
- *   - Album Collection grouping by (album + artist) without merging different artists
+ *   - Album Collection grouping by (album + artist) with dominant genre
  *
  * Run via: npm run test:algo
  */
@@ -16,6 +17,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import {
   buildAlbumCollection,
+  computeGenreInsights,
   computePopularityInsights,
   generateSmartPlaylistGraph,
   linearSearchSongs,
@@ -29,12 +31,12 @@ import { hydrateCompactDataset } from "../src/lib/dataset";
 import type { CompactDatasetPayload } from "../src/types/music";
 
 function main() {
-  const dataPath = path.join(process.cwd(), "public", "data", "tracks.enriched.json");
+  const dataPath = path.join(process.cwd(), "public", "data", "tracks.genre.json");
   const raw = JSON.parse(fs.readFileSync(dataPath, "utf8")) as CompactDatasetPayload;
   const { meta, songs } = hydrateCompactDataset(raw);
 
-  console.log(`\n=== MELODIFY ENRICHED VERIFICATION (${songs.length.toLocaleString()} tracks) ===\n`);
-  assert.equal(songs.length, 65795, "All 65,795 rows from Music_enriched.csv must be preserved");
+  console.log(`\n=== MELODIFY GENRE DATASET VERIFICATION (${songs.length.toLocaleString()} tracks) ===\n`);
+  assert.equal(songs.length, 65795, "All 65,795 rows from Music_enriched_genre (3).csv must be preserved");
 
   // 1. Popularity Sorting (Highest -> Lowest & Lowest -> Highest)
   const popDesc = mergeSortSongs(songs, "popularity", "desc");
@@ -95,7 +97,27 @@ function main() {
     `[PASS] Audio Feature Sort (Merge & Quick null-safe): ${energyDesc.metrics.executionTimeMs.toFixed(2)} ms / ${quickInstr.metrics.executionTimeMs.toFixed(2)} ms`
   );
 
-  // 4. Popularity Insights Verification
+  // 4. Genre Insights Verification (Pie Chart Dashboard)
+  const genreInsights = computeGenreInsights(songs);
+  assert.equal(genreInsights.uniqueGenres, 19, "Expected 19 distinct top-level genres");
+  const genreSum = genreInsights.stats.reduce((acc, g) => acc + g.count, 0);
+  assert.equal(
+    genreSum,
+    genreInsights.totalCategorized,
+    "Sum of genre counts must equal totalCategorized"
+  );
+  assert.equal(
+    genreInsights.totalCategorized + genreInsights.totalUncategorized,
+    songs.length,
+    "Categorized + uncategorized must equal total songs"
+  );
+  console.log(
+    `[PASS] Genre Insights: ${genreInsights.uniqueGenres} genres, ` +
+      `${genreInsights.totalCategorized.toLocaleString()} categorized | ` +
+      `Top=${genreInsights.stats[0].genre} (${genreInsights.stats[0].count.toLocaleString()} tracks, ${genreInsights.stats[0].percentage}%)`
+  );
+
+  // 5. Popularity Insights Verification
   const insights = computePopularityInsights(songs, 25);
   const bucketSum = insights.buckets.reduce((acc, b) => acc + b.count, 0);
   assert.equal(bucketSum, insights.totalWithScore, "Sum of 10 popularity buckets must equal totalWithScore");
@@ -110,9 +132,11 @@ function main() {
       `high=${insights.tierCounts.high}, med=${insights.tierCounts.medium}, low=${insights.tierCounts.low}`
   );
 
-  // 5. Album Collection Grouping (Album + Artist strict identity)
+  // 6. Album Collection Grouping (Album + Artist strict identity + Dominant Genre)
   const albumStore = buildAlbumCollection(songs);
   assert.ok(albumStore.albums.length > 40000, "Should group into 40,000+ unique (album, artist) entries");
+  const albumsWithGenre = albumStore.albums.filter((a) => Boolean(a.genre)).length;
+  assert.ok(albumsWithGenre > 35000, "Most albums should resolve a dominant genre");
   // Verify same album name by different artists are NOT merged
   const byAlbumTitle = new Map<string, Set<string>>();
   for (const a of albumStore.albums) {
@@ -135,11 +159,11 @@ function main() {
   const topAlbums = sortAlbums(albumStore.albums, "tracks");
   console.log(
     `[PASS] Album Collection: ${albumStore.albums.length.toLocaleString()} unique (album+artist), ` +
-      `${sharedNameDiffArtistCount.toLocaleString()} shared-name titles kept separate by artist | ` +
-      `Top album: "${topAlbums[0].album}" by ${topAlbums[0].artist} (${topAlbums[0].trackCount} tracks)`
+      `${albumsWithGenre.toLocaleString()} with genre | ` +
+      `Top album: "${topAlbums[0].album}" by ${topAlbums[0].artist} (${topAlbums[0].trackCount} tracks, ${topAlbums[0].genre})`
   );
 
-  // 6. Search (Trie vs Binary vs Linear on all 65,795 tracks)
+  // 7. Search (Trie vs Binary vs Linear on all 65,795 tracks, including Genre query)
   const trie = new MusicTrie(songs);
   const binary = new MusicBinarySearchIndex(songs);
   const query = "blinding";
@@ -147,12 +171,14 @@ function main() {
   const binRes = binary.search(query, 20);
   const linRes = linearSearchSongs(songs, query, 20);
   assert.ok(trieRes.matches.length > 0 && binRes.matches.length > 0 && linRes.matches.length > 0);
+  const genreSearchRes = trie.search("jazz", 20);
+  assert.ok(genreSearchRes.matches.length > 0, "Trie search should also match genre names");
   console.log(
-    `[PASS] Search ("${query}") across 65,795 tracks: Trie=${trieRes.executionTimeMs.toFixed(3)}ms | ` +
+    `[PASS] Search ("${query}" & genre "jazz") across 65,795 tracks: Trie=${trieRes.executionTimeMs.toFixed(3)}ms | ` +
       `Binary=${binRes.executionTimeMs.toFixed(3)}ms | Linear=${linRes.executionTimeMs.toFixed(2)}ms`
   );
 
-  // 7. Graph Playlist Generation on all 65,795 tracks (null-safe)
+  // 8. Graph Playlist Generation on all 65,795 tracks (null-safe)
   const dijkstraGraph = generateSmartPlaylistGraph(songs, songs[0], {
     playlistLength: 10,
     algorithm: "dijkstra",
@@ -165,8 +191,9 @@ function main() {
   );
 
   console.log(
-    `\n[ALL ENRICHED TESTS PASSED] ${meta.sourceFile}: ${meta.exportedCount.toLocaleString()} rows, ` +
-      `${meta.uniqueArtists.toLocaleString()} artists, ${meta.uniqueAlbums.toLocaleString()} albums (${meta.minYear}–${meta.maxYear}).\n`
+    `\n[ALL GENRE DATASET TESTS PASSED] ${meta.sourceFile}: ${meta.exportedCount.toLocaleString()} rows, ` +
+      `${meta.uniqueArtists.toLocaleString()} artists, ${meta.uniqueAlbums.toLocaleString()} albums, ` +
+      `${meta.uniqueGenres} genres (${meta.minYear}–${meta.maxYear}).\n`
   );
 }
 

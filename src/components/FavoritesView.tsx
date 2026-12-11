@@ -48,7 +48,7 @@ export function FavoritesView({
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-[#EBE0C2]/75">
                 {favorites.length > 0
-                  ? `${favorites.length} lagu tersimpan di browser Anda — putar langsung atau buka di Spotify.`
+                  ? `${favorites.length} lagu tersimpan di daftar favoritmu — putar langsung atau buka di Spotify.`
                   : "Belum ada lagu favorit. Klik ikon hati pada kartu lagu di halaman Discover untuk menyimpan."}
               </p>
             </div>
@@ -71,7 +71,7 @@ export function FavoritesView({
                 className="inline-flex items-center gap-2 rounded-full bg-[#220C12] px-4 py-2.5 text-xs font-bold text-[#EBE0C2] transition-colors hover:bg-[#000000]"
               >
                 <Sparkles className="h-4 w-4" />
-                Buat Rekomendasi Graph
+                Buat Playlist Serupa
               </button>
 
               <button

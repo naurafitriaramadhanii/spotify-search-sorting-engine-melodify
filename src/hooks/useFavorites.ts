@@ -26,6 +26,8 @@ export function useFavorites() {
           const normalized = parsed.map((item) => ({
             ...item,
             album: item.album ?? "",
+            genre: item.genre ?? "",
+            genre_detail: item.genre_detail ?? "",
             popularity: item.popularity ?? null,
             duration_ms: item.duration_ms ?? null,
             year: item.year ?? null,

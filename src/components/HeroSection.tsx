@@ -13,10 +13,6 @@ interface HeroSectionProps {
   onOpenSongDetail: (song: Song) => void;
 }
 
-/**
- * Spotify-Style Solid Flat Hero Banner (zero gradients, zero harsh borders)
- * Palette: #000000 (corset), #220C12 (damask), #430102 (rose), #EBE0C2 (rosary)
- */
 export function HeroSection({
   featuredSongs,
   featuredPlaylist,
@@ -25,14 +21,13 @@ export function HeroSection({
   onPlaySong,
   onOpenSongDetail,
 }: HeroSectionProps) {
-  // Prefer spotlight tracks that have real cover art so the hero showcase always pops
   const showcaseTracks = featuredSongs.filter((s) => Boolean(s.img)).slice(0, 3);
   const heroTrack =
     showcaseTracks[0] ?? featuredPlaylist?.graph.seedSong ?? featuredSongs[0] ?? null;
 
   return (
     <section className="relative overflow-hidden rounded-[2rem] bg-[#220C12] p-6 sm:p-10 lg:p-12 shadow-panel">
-      {/* Concert Background Layer (30% opacity, flat dark base without gradient) */}
+      {/* First Concert Photo Background Layer (30% opacity) */}
       <img
         src="/images/concert-hero.jpg?v=3"
         alt=""
@@ -41,22 +36,21 @@ export function HeroSection({
       />
 
       <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-        {/* Left: Editorial Welcome Copy + Quick CTAs + Dataset Stat Strip */}
+        {/* Left: User-Focused Welcome Copy + Quick CTAs + Clean Music Stats */}
         <div className="lg:col-span-7 space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#430102] px-4 py-1.5 text-xs font-bold text-[#EBE0C2]">
             <span className="h-2 w-2 rounded-full bg-[#EBE0C2]" />
-            <span>Spotify Music Explorer &amp; Auto Graph Playlist Engine</span>
+            <span>Jelajah Musik &amp; Rekomendasi Playlist</span>
           </div>
 
           <h1 className="font-brand text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold leading-[1.08] tracking-tight text-[#EBE0C2]">
             Jelajahi Ribuan Lagu, Temukan Vibe Sempurnamu.
           </h1>
 
-          <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[#EBE0C2]/70">
-            Eksplorasi katalog Spotify skala besar secara instan, urutkan lagu
-            berdasarkan fitur audio, simpan favoritmu, dan nikmati rekomendasi
-            playlist otomatis yang dirangkai halus oleh algoritma{" "}
-            <strong className="text-[#EBE0C2]">Weighted Graph</strong>.
+          <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[#EBE0C2]/80">
+            Temukan lagu favoritmu dari beragam genre dan era, jelajahi koleksi
+            album, simpan daftar favorit, dan nikmati rekomendasi playlist
+            otomatis yang disesuaikan dengan selera musikmu.
           </p>
 
           {/* Primary & Secondary Quick Action Buttons */}
@@ -77,24 +71,20 @@ export function HeroSection({
               className="inline-flex items-center gap-2 rounded-full bg-[#430102] px-6 py-3 text-sm font-extrabold text-[#EBE0C2] shadow-md transition-all hover:bg-[#000000] active:scale-[0.98]"
             >
               <Sparkles className="h-4 w-4" />
-              Auto Graph Playlist
+              Rekomendasi Playlist
             </button>
           </div>
 
-          {/* Dataset & Algorithm Summary Pill Strip */}
+          {/* Clean User-Relevant Music Catalog Summary */}
           <div className="pt-3">
-            <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#000000]/75 px-4 py-2.5 font-mono text-[11px] sm:text-xs text-[#EBE0C2]">
-              <span className="font-bold text-[#EBE0C2]">65,000+ Tracks</span>
+            <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#000000]/75 px-4 py-2.5 text-xs font-bold text-[#EBE0C2]">
+              <span>65,000+ Lagu</span>
               <span className="text-[#EBE0C2]/40">•</span>
-              <span className="font-bold text-[#EBE0C2]">13,000+ Artists</span>
+              <span>13,000+ Artis</span>
               <span className="text-[#EBE0C2]/40">•</span>
-              <span className="text-[#EBE0C2]/75">
-                <strong className="text-[#EBE0C2]">O(log n)</strong> Search
-              </span>
+              <span>48,000+ Album</span>
               <span className="text-[#EBE0C2]/40">•</span>
-              <span className="text-[#EBE0C2]/75">
-                <strong className="text-[#EBE0C2]">O(V+E)</strong> Graph
-              </span>
+              <span>19 Genre</span>
             </div>
           </div>
         </div>
@@ -103,7 +93,6 @@ export function HeroSection({
         <div className="lg:col-span-5">
           {heroTrack ? (
             <div className="relative mx-auto max-w-sm">
-              {/* Decorative stacked covers behind spotlight */}
               {showcaseTracks[1]?.img && (
                 <div className="pointer-events-none absolute -right-4 top-6 hidden sm:block h-44 w-44 rotate-6 overflow-hidden rounded-2xl opacity-40 shadow-popup">
                   <img
@@ -123,21 +112,18 @@ export function HeroSection({
                 </div>
               )}
 
-              {/* Foreground Borderless Pop-Up Spotlight Card */}
               <div
                 onClick={() => onOpenSongDetail(heroTrack)}
                 className="group relative cursor-pointer overflow-hidden rounded-[26px] bg-[#430102] p-4 shadow-popup-hover ring-1 ring-[#EBE0C2]/45 transition-all duration-300 hover:-translate-y-2 hover:scale-[1.02]"
               >
                 <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#000000]">
-                  {heroTrack.img && (
-                    <img
-                      src={heroTrack.img}
-                      alt={heroTrack.name}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  )}
-                  <span className="absolute top-3 left-3 rounded-full bg-[#000000]/85 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#EBE0C2]">
-                    Spotlight Track
+                  <img
+                    src={heroTrack.img || "/images/vinyl-logo.png"}
+                    alt={heroTrack.name}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <span className="absolute top-3 left-3 rounded-full bg-[#000000]/85 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#EBE0C2]">
+                    {heroTrack.genre || "Spotlight"}
                   </span>
                   <button
                     type="button"
@@ -158,10 +144,10 @@ export function HeroSection({
                       {heroTrack.name}
                     </p>
                     <p className="truncate text-xs text-[#EBE0C2]/70">
-                      {heroTrack.artist}
+                      {heroTrack.artist || "Unknown Artist"}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#220C12] px-3 py-1 font-mono text-[10px] font-bold text-[#EBE0C2]">
+                  <span className="shrink-0 rounded-full bg-[#220C12] px-3 py-1 text-[11px] font-bold text-[#EBE0C2]">
                     Detail →
                   </span>
                 </div>

@@ -1,6 +1,7 @@
 import type { BenchmarkReport, Song, SortFieldKey } from "@/types/music";
 import {
   buildAlbumCollection,
+  computeGenreInsights,
   computePopularityInsights,
   sortAlbums,
 } from "./analytics";
@@ -28,6 +29,7 @@ export {
   mergeSortByStringKey,
   mergeSortGeneric,
   generateSmartPlaylistGraph,
+  computeGenreInsights,
   computePopularityInsights,
   buildAlbumCollection,
   sortAlbums,

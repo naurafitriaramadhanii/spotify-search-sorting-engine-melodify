@@ -50,7 +50,7 @@ export function PlaylistQueueDrawer({
   const drawerTitle =
     queue.length > 0
       ? "Antrean Pemutar Aktif"
-      : activePlaylist?.title ?? "Rekomendasi Graph Playlist";
+      : activePlaylist?.title ?? "Playlist Rekomendasi";
 
   return (
     <div
@@ -139,6 +139,7 @@ export function PlaylistQueueDrawer({
                   </p>
                   <p className="truncate text-xs text-[#EBE0C2]/65">
                     {song.artist || "Unknown Artist"}
+                    {song.genre ? ` • ${song.genre}` : ""}
                     {song.popularity !== null ? ` • Pop ${song.popularity}` : ""}
                   </p>
                 </div>

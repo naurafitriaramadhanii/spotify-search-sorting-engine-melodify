@@ -99,15 +99,14 @@ export function RecommendedPlaylistsSection({
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#430102] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#EBE0C2]">
             <Sparkles className="h-3 w-3" />
-            Made For You • Graph Engine
+            Made For You
           </span>
           <h2 className="mt-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#EBE0C2]">
             Rekomendasi Playlist Untukmu
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-[#EBE0C2]/65">
-            Playlist otomatis ala Spotify yang dirangkai berdasarkan kemiripan
-            fitur audio menggunakan{" "}
-            <strong className="text-[#EBE0C2]">Weighted Graph Traversal</strong>.
+            Playlist pilihan yang dirangkai otomatis berdasarkan keselarasan genre
+            dan nuansa musik.
           </p>
         </div>
 
@@ -167,9 +166,11 @@ export function RecommendedPlaylistsSection({
                   {item.badge}
                 </span>
 
-                <span className="absolute top-2.5 right-2.5 rounded-full bg-[#EBE0C2] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#000000]">
-                  {item.graph.smoothnessScore}%
-                </span>
+                {item.genreTag && (
+                  <span className="absolute top-2.5 right-2.5 max-w-[52%] truncate rounded-full bg-[#EBE0C2] px-2.5 py-0.5 text-[10px] font-extrabold text-[#000000]">
+                    {item.genreTag}
+                  </span>
+                )}
 
                 {/* Floating Spotify-style Circular Play Button */}
                 <button
@@ -229,12 +230,13 @@ export function RecommendedPlaylistsSection({
                   <span className="rounded-full bg-[#EBE0C2] px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#000000]">
                     {activePlaylist.badge}
                   </span>
+                  {activePlaylist.genreTag && (
+                    <span className="rounded-full bg-[#220C12] px-2.5 py-0.5 text-[10px] font-bold text-[#EBE0C2]">
+                      {activePlaylist.genreTag}
+                    </span>
+                  )}
                   <span className="rounded-full bg-[#220C12] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#EBE0C2]">
-                    {activePlaylist.graph.smoothnessScore}% Vibe Smoothness
-                  </span>
-                  <span className="font-mono text-[10px] text-[#EBE0C2]/70">
-                    {activePlaylist.graph.algorithm.toUpperCase()} •{" "}
-                    {activePlaylist.graph.executionTimeMs.toFixed(1)} ms
+                    Keselarasan {activePlaylist.graph.smoothnessScore}%
                   </span>
                 </div>
 
@@ -293,7 +295,7 @@ export function RecommendedPlaylistsSection({
             <div className="hidden sm:grid grid-cols-12 items-center px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-[#EBE0C2]/50">
               <span className="col-span-1">#</span>
               <span className="col-span-5">Judul &amp; Artis</span>
-              <span className="col-span-3">Kemiripan Audio</span>
+              <span className="col-span-3">Genre &amp; Popularitas</span>
               <span className="col-span-3 text-right">Aksi &amp; Spotify</span>
             </div>
 
@@ -359,25 +361,22 @@ export function RecommendedPlaylistsSection({
                     </div>
                   </div>
 
-                  {/* Graph Vibe Match Score + Popularity */}
-                  <div className="hidden sm:flex col-span-3 items-center gap-2">
+                  {/* Genre & Popularity */}
+                  <div className="hidden sm:flex col-span-3 items-center gap-2 min-w-0">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                      className={`truncate rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                         node.step === 0
                           ? "bg-[#EBE0C2] text-[#000000]"
                           : "bg-[#430102] text-[#EBE0C2]"
                       }`}
                     >
-                      {node.step === 0
-                        ? "SEED TRACK"
-                        : `${node.transitionSimilarity}% Match`}
+                      {song.genre || (node.step === 0 ? "Lagu Utama" : "Umum")}
                     </span>
-                    <span className="hidden md:inline font-mono text-[10px] text-[#EBE0C2]/60">
-                      {song.popularity !== null ? `Pop ${song.popularity}` : ""}
-                      {song.energy !== null
-                        ? ` • E ${song.energy.toFixed(2)}`
-                        : ""}
-                    </span>
+                    {song.popularity !== null && (
+                      <span className="hidden md:inline shrink-0 font-mono text-[10px] text-[#EBE0C2]/65">
+                        Pop {song.popularity}
+                      </span>
+                    )}
                   </div>
 
                   {/* Right Actions: Favorite Heart + Open in Spotify */}

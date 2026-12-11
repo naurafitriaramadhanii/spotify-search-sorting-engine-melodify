@@ -3,19 +3,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
-  BarChart3,
   Compass,
   Disc3,
   Heart,
+  PieChart,
   Play,
   Search,
   X,
-  Zap,
 } from "lucide-react";
 import { getSpotifyTrackUrl, SpotifyIcon } from "@/lib/spotify";
 import type { SearchResult, Song } from "@/types/music";
 
-export type ActiveTab = "discover" | "albums" | "popularity" | "favorites";
+export type ActiveTab = "discover" | "albums" | "dashboard" | "favorites";
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -48,7 +47,6 @@ export function Navbar({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Global "/" shortcut to focus Search Bar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -71,7 +69,6 @@ export function Navbar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Close search dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -94,9 +91,9 @@ export function Navbar({
     { id: "discover", label: "Discover", icon: <Compass className="h-4 w-4" /> },
     { id: "albums", label: "Albums", icon: <Disc3 className="h-4 w-4" /> },
     {
-      id: "popularity",
-      label: "Popularity",
-      icon: <BarChart3 className="h-4 w-4" />,
+      id: "dashboard",
+      label: "Dashboard",
+      icon: <PieChart className="h-4 w-4" />,
     },
     {
       id: "favorites",
@@ -129,7 +126,7 @@ export function Navbar({
             <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#000000] shadow-md transition-transform duration-500 group-hover:rotate-45">
               <img
                 src="/images/vinyl-logo.png"
-                alt="Melodify Vinyl Logo"
+                alt="Melodify Logo"
                 className="h-full w-full object-cover"
               />
             </span>
@@ -139,7 +136,7 @@ export function Navbar({
           </button>
 
           <nav
-            aria-label="Primary Navigation"
+            aria-label="Navigasi Utama"
             className="hidden lg:flex items-center gap-1.5"
           >
             {navItems.map((item) => {
@@ -168,13 +165,12 @@ export function Navbar({
           </nav>
         </div>
 
-        {/* Right: High-Contrast Solid Rosary (#EBE0C2) Search Bar + Favorites Quick Button */}
+        {/* Right: High-Contrast Solid Rosary (#EBE0C2) Search Bar */}
         <div className="flex flex-1 lg:flex-none items-center justify-end gap-3">
           <div
             ref={dropdownRef}
             className="relative z-[100] w-full max-w-md lg:w-[370px] xl:w-[420px]"
           >
-            {/* Solid High-Contrast Pill Search Bar */}
             <div className="flex items-center rounded-full bg-[#EBE0C2] px-4 py-2.5 shadow-md transition-all focus-within:ring-2 focus-within:ring-[#430102]">
               <Search className="h-4 w-4 shrink-0 text-[#430102]" />
               <input
@@ -186,8 +182,8 @@ export function Navbar({
                   onSearchChange(e.target.value);
                   setDropdownOpen(true);
                 }}
-                placeholder="Cari judul lagu atau artis Spotify..."
-                aria-label="Search Spotify tracks or artists"
+                placeholder="Cari lagu, artis, atau genre..."
+                aria-label="Cari lagu, artis, atau genre"
                 className="mx-2.5 w-full bg-transparent text-sm font-semibold text-[#000000] placeholder-[#220C12]/60 focus:outline-none"
               />
               {searchQuery ? (
@@ -198,7 +194,7 @@ export function Navbar({
                     inputRef.current?.focus();
                   }}
                   className="rounded-full p-0.5 text-[#430102] hover:bg-[#000000]/10 hover:text-[#000000]"
-                  aria-label="Clear search"
+                  aria-label="Hapus pencarian"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -209,23 +205,17 @@ export function Navbar({
               )}
             </div>
 
-            {/* 100% SOLID High Z-Index Search Results Dropdown */}
+            {/* 100% Solid High Z-Index Search Results Dropdown (clean user-facing text only) */}
             {dropdownOpen && (
               <div className="absolute right-0 mt-2.5 z-[110] w-full min-w-[320px] sm:w-[480px] overflow-hidden rounded-3xl bg-[#220C12] shadow-[0_28px_70px_rgba(0,0,0,0.98)] ring-1 ring-[#430102]">
                 <div className="flex items-center justify-between gap-2 bg-[#430102] px-4 py-2.5 text-xs">
-                  <div className="flex items-center gap-2 font-bold text-[#EBE0C2]">
-                    <Zap className="h-3.5 w-3.5 text-[#EBE0C2]" />
-                    <span>Instant Prefix Search</span>
-                  </div>
+                  <span className="font-bold text-[#EBE0C2]">
+                    Hasil Pencarian
+                  </span>
 
-                  {searchQuery.trim().length > 0 && searchResult ? (
+                  {searchQuery.trim().length > 0 && searchResult && (
                     <span className="rounded-full bg-[#220C12] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#EBE0C2]">
-                      {searchResult.executionTimeMs.toFixed(2)} ms •{" "}
-                      {searchResult.totalMatches.toLocaleString()} hasil
-                    </span>
-                  ) : (
-                    <span className="font-mono text-[11px] text-[#EBE0C2]/75">
-                      65,795 Tracks Indexed
+                      {searchResult.totalMatches.toLocaleString()} lagu
                     </span>
                   )}
                 </div>
@@ -234,20 +224,16 @@ export function Navbar({
                   {!searchQuery.trim() ? (
                     <div className="px-3 py-5 text-center">
                       <p className="text-xs font-bold text-[#EBE0C2]">
-                        Cari dari 65.795 lagu &amp; artis Spotify
-                      </p>
-                      <p className="mt-1 text-[11px] text-[#EBE0C2]/65">
-                        Klik salah satu lagu untuk melihat detail lengkap, memutar
-                        preview, atau membuka di Spotify.
+                        Temukan lagu, artis, atau genre favoritmu
                       </p>
                       <div className="mt-3.5 flex flex-wrap justify-center gap-1.5">
                         {[
                           "Blinding",
                           "BTS",
                           "Weeknd",
-                          "Dua Lipa",
-                          "Love",
-                          "Star",
+                          "Rock",
+                          "K-Pop",
+                          "Jazz",
                         ].map((sample) => (
                           <button
                             key={sample}
@@ -304,7 +290,7 @@ export function Navbar({
                               </p>
                               <p className="truncate text-xs text-[#EBE0C2]/65">
                                 {song.artist || "Unknown Artist"}
-                                {song.year ? ` • ${song.year}` : ""}
+                                {song.genre ? ` • ${song.genre}` : ""}
                               </p>
                             </div>
 

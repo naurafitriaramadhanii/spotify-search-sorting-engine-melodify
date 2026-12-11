@@ -59,6 +59,13 @@ export function SongCard({
           className="h-full w-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
         />
 
+        {/* Genre Pill Tag on Cover */}
+        {song.genre && (
+          <span className="absolute bottom-2.5 left-2.5 max-w-[72%] truncate rounded-full bg-[#000000]/80 px-2.5 py-0.5 text-[10px] font-bold text-[#EBE0C2]">
+            {song.genre}
+          </span>
+        )}
+
         {/* Active Playing Equalizer Dot */}
         {isCurrentTrack && isPlaying && (
           <span className="absolute bottom-2.5 right-2.5 flex h-6 items-end gap-[2.5px] rounded-full bg-[#000000]/85 px-2 py-1.5">
