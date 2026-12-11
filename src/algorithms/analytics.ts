@@ -9,76 +9,64 @@ import { mergeSortGeneric } from "./sort";
 
 /**
  * ============================================================================
- * MELODIFY ENRICHED DATASET ANALYTICS (POPULARITY & ALBUM COLLECTION)
+ * ANALITIK POPULARITAS & PENGELOMPOKAN ALBUM (SIMPLE & BASIC)
  * ============================================================================
- * Computes exact statistics across all 65,795 tracks of Music_enriched.csv
- * using single-pass O(N) aggregation and manual Merge Sort.
+ * 1. computePopularityInsights : Hitung rata-rata, tertinggi, median, distribusi
+ *                                10 rentang skor, dan Top Popular Songs — O(N)
+ * 2. buildAlbumCollection      : Kelompokkan lagu berdasarkan (album + artist)
+ *                                menggunakan Map sederhana — O(N)
+ * 3. sortAlbums                : Urutkan album dengan Merge Sort manual — O(M log M)
  */
 
-/**
- * Computes exact popularity distribution (10 score buckets), summary metrics
- * (average, highest, lowest, median), 3-tier counts, and ranked Top Popular Songs.
- *
- * Time Complexity : O(N + K log K) where N = 65,795, K = top songs
- * Space Complexity: O(1) histogram + O(K) top songs
- */
 export function computePopularityInsights(
   songs: readonly Song[],
   topCount = 25
 ): PopularityInsights {
-  // Exact frequency array for integer popularity 0..100 -> O(1) median & buckets!
-  const scoreFreq = new Uint32Array(101);
+  // Hitung frekuensi tiap skor popularitas 0..100
+  const freq: number[] = new Array(101).fill(0);
   let totalWithScore = 0;
-  let scoreSum = 0;
-  let highestPopularity = 0;
-  let lowestPopularity = 100;
+  let sum = 0;
+  let highest = 0;
+  let lowest = 100;
 
-  let highTier = 0; // 70..100
-  let mediumTier = 0; // 40..69
-  let lowTier = 0; // 0..39
+  let highTier = 0; // 70 - 100
+  let mediumTier = 0; // 40 - 69
+  let lowTier = 0; // 0 - 39
 
-  // Collect high-popularity candidates (>= 85 first; fallback to all if needed)
-  const topCandidates: Song[] = [];
+  const highCandidates: Song[] = [];
 
   for (let i = 0; i < songs.length; i++) {
-    const s = songs[i];
-    const pop = s.popularity;
-    if (pop === null || !Number.isFinite(pop)) continue;
-    const clamped = Math.max(0, Math.min(100, Math.round(pop)));
+    const pop = songs[i].popularity;
+    if (pop === null) continue;
 
-    scoreFreq[clamped]++;
+    const score = Math.max(0, Math.min(100, Math.round(pop)));
+    freq[score]++;
     totalWithScore++;
-    scoreSum += clamped;
-    if (clamped > highestPopularity) highestPopularity = clamped;
-    if (clamped < lowestPopularity) lowestPopularity = clamped;
+    sum += score;
 
-    if (clamped >= 70) highTier++;
-    else if (clamped >= 40) mediumTier++;
+    if (score > highest) highest = score;
+    if (score < lowest) lowest = score;
+
+    if (score >= 70) highTier++;
+    else if (score >= 40) mediumTier++;
     else lowTier++;
 
-    if (clamped >= 88) {
-      topCandidates.push(s);
+    if (score >= 88) {
+      highCandidates.push(songs[i]);
     }
   }
 
-  // Fallback in case a smaller subset has fewer tracks >= 88
+  // Ambil Top Popular Songs memakai Merge Sort manual
   const pool =
-    topCandidates.length >= topCount
-      ? topCandidates
-      : songs.slice(0, songs.length);
-
-  // Sort top candidates by popularity desc, preferring tracks with cover art & newer release on ties
+    highCandidates.length >= topCount ? highCandidates : songs.slice();
   const sortedTop = mergeSortGeneric(pool, (a, b) => {
-    const pa = a.popularity ?? -1;
-    const pb = b.popularity ?? -1;
-    if (pb !== pa) return pb - pa;
-    const ia = a.img ? 1 : 0;
-    const ib = b.img ? 1 : 0;
-    if (ib !== ia) return ib - ia;
+    const diff = (b.popularity ?? -1) - (a.popularity ?? -1);
+    if (diff !== 0) return diff;
+    const coverDiff = (b.img ? 1 : 0) - (a.img ? 1 : 0);
+    if (coverDiff !== 0) return coverDiff;
     return (b.releaseDateNum ?? 0) - (a.releaseDateNum ?? 0);
   });
 
-  // Deduplicate exact name+artist in Top Popular display list
   const topSongs: Song[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < sortedTop.length && topSongs.length < topCount; i++) {
@@ -90,57 +78,45 @@ export function computePopularityInsights(
     }
   }
 
-  // Exact median from frequency array in O(101)
-  let medianPopularity = 0;
+  // Hitung median dari tabel frekuensi skor 0..100
+  let median = 0;
   if (totalWithScore > 0) {
-    const midTarget = Math.floor(totalWithScore / 2);
-    let running = 0;
+    const half = Math.floor(totalWithScore / 2);
+    let countSoFar = 0;
     for (let score = 0; score <= 100; score++) {
-      running += scoreFreq[score];
-      if (running > midTarget) {
-        medianPopularity = score;
+      countSoFar += freq[score];
+      if (countSoFar > half) {
+        median = score;
         break;
       }
     }
   }
 
-  // Build 10 clean score distribution buckets: 0-9, 10-19, ..., 90-100
+  // Bentuk 10 bucket distribusi: 0-9, 10-19, ..., 90-100
   const buckets: PopularityBucket[] = [];
   for (let b = 0; b < 10; b++) {
     const min = b * 10;
     const max = b === 9 ? 100 : min + 9;
     let count = 0;
     for (let s = min; s <= max; s++) {
-      count += scoreFreq[s];
+      count += freq[s];
     }
     const percentage =
       totalWithScore > 0
         ? Math.round((count / totalWithScore) * 1000) / 10
         : 0;
-    buckets.push({
-      label: `${min}–${max}`,
-      min,
-      max,
-      count,
-      percentage,
-    });
+    buckets.push({ label: `${min}–${max}`, min, max, count, percentage });
   }
 
   return {
     totalWithScore,
     averagePopularity:
-      totalWithScore > 0
-        ? Math.round((scoreSum / totalWithScore) * 10) / 10
-        : 0,
-    highestPopularity: totalWithScore > 0 ? highestPopularity : 0,
-    lowestPopularity: totalWithScore > 0 ? lowestPopularity : 0,
-    medianPopularity,
+      totalWithScore > 0 ? Math.round((sum / totalWithScore) * 10) / 10 : 0,
+    highestPopularity: totalWithScore > 0 ? highest : 0,
+    lowestPopularity: totalWithScore > 0 ? lowest : 0,
+    medianPopularity: median,
     buckets,
-    tierCounts: {
-      high: highTier,
-      medium: mediumTier,
-      low: lowTier,
-    },
+    tierCounts: { high: highTier, medium: mediumTier, low: lowTier },
     topSongs,
   };
 }
@@ -152,14 +128,11 @@ export interface AlbumIndexStore {
 }
 
 /**
- * Groups tracks strictly by composite key `(album, artist)` so albums sharing
- * the same title by different artists are NEVER merged.
- *
- * Time Complexity : O(N)
- * Space Complexity: O(N)
+ * Kelompokkan lagu berdasarkan gabungan (album + artist) agar album dengan judul
+ * sama dari artis berbeda tidak pernah tergabung.
  */
 export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
-  interface MutableAlbumAcc {
+  interface AlbumGroup {
     id: string;
     album: string;
     artist: string;
@@ -173,51 +146,47 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
     maxPop: number | null;
   }
 
-  const accMap = new Map<string, MutableAlbumAcc>();
+  const groups = new Map<string, AlbumGroup>();
 
   for (let i = 0; i < songs.length; i++) {
-    const s = songs[i];
-    const albumName = s.album.trim();
+    const song = songs[i];
+    const albumName = song.album.trim();
     if (!albumName) continue;
 
-    // Respect artist identity: use empty artist fallback token only when artist is truly missing
-    const artistDisplay = s.artist.trim() || "Unknown Artist";
-    const id = `${albumName.toLowerCase()}||${artistDisplay.toLowerCase()}`;
+    const artistName = song.artist.trim() || "Unknown Artist";
+    const id = `${albumName.toLowerCase()}||${artistName.toLowerCase()}`;
 
-    let acc = accMap.get(id);
-    if (!acc) {
-      acc = {
+    let group = groups.get(id);
+    if (!group) {
+      group = {
         id,
         album: albumName,
-        artist: artistDisplay,
-        img: s.img || "",
+        artist: artistName,
+        img: song.img || "",
         trackIndices: [i],
-        year: s.year,
-        releaseDate: s.release_date,
-        releaseDateNum: s.releaseDateNum ?? 0,
-        popSum: s.popularity !== null ? s.popularity : 0,
-        popCount: s.popularity !== null ? 1 : 0,
-        maxPop: s.popularity,
+        year: song.year,
+        releaseDate: song.release_date,
+        releaseDateNum: song.releaseDateNum ?? 0,
+        popSum: song.popularity ?? 0,
+        popCount: song.popularity !== null ? 1 : 0,
+        maxPop: song.popularity,
       };
-      accMap.set(id, acc);
+      groups.set(id, group);
     } else {
-      acc.trackIndices.push(i);
-      if (!acc.img && s.img) {
-        acc.img = s.img;
+      group.trackIndices.push(i);
+      if (!group.img && song.img) group.img = song.img;
+
+      if (song.releaseDateNum !== null && song.releaseDateNum > group.releaseDateNum) {
+        group.releaseDateNum = song.releaseDateNum;
+        group.year = song.year;
+        group.releaseDate = song.release_date;
       }
-      if (s.releaseDateNum !== null && s.releaseDateNum > acc.releaseDateNum) {
-        acc.releaseDateNum = s.releaseDateNum;
-        acc.year = s.year;
-        acc.releaseDate = s.release_date;
-      } else if (acc.year === null && s.year !== null) {
-        acc.year = s.year;
-        acc.releaseDate = s.release_date;
-      }
-      if (s.popularity !== null) {
-        acc.popSum += s.popularity;
-        acc.popCount++;
-        if (acc.maxPop === null || s.popularity > acc.maxPop) {
-          acc.maxPop = s.popularity;
+
+      if (song.popularity !== null) {
+        group.popSum += song.popularity;
+        group.popCount++;
+        if (group.maxPop === null || song.popularity > group.maxPop) {
+          group.maxPop = song.popularity;
         }
       }
     }
@@ -227,35 +196,29 @@ export function buildAlbumCollection(songs: readonly Song[]): AlbumIndexStore {
   const trackIndicesByAlbumId = new Map<string, number[]>();
   const albumById = new Map<string, AlbumSummary>();
 
-  accMap.forEach((acc) => {
+  groups.forEach((g) => {
     const summary: AlbumSummary = {
-      id: acc.id,
-      album: acc.album,
-      artist: acc.artist,
-      img: acc.img,
-      trackCount: acc.trackIndices.length,
-      year: acc.year,
-      releaseDate: acc.releaseDate,
+      id: g.id,
+      album: g.album,
+      artist: g.artist,
+      img: g.img,
+      trackCount: g.trackIndices.length,
+      year: g.year,
+      releaseDate: g.releaseDate,
       avgPopularity:
-        acc.popCount > 0
-          ? Math.round((acc.popSum / acc.popCount) * 10) / 10
-          : null,
-      maxPopularity: acc.maxPop,
+        g.popCount > 0 ? Math.round((g.popSum / g.popCount) * 10) / 10 : null,
+      maxPopularity: g.maxPop,
     };
     albums.push(summary);
-    trackIndicesByAlbumId.set(acc.id, acc.trackIndices);
-    albumById.set(acc.id, summary);
+    trackIndicesByAlbumId.set(g.id, g.trackIndices);
+    albumById.set(g.id, summary);
   });
 
-  return {
-    albums,
-    trackIndicesByAlbumId,
-    albumById,
-  };
+  return { albums, trackIndicesByAlbumId, albumById };
 }
 
 /**
- * Sorts albums cleanly using our manual Merge Sort according to `AlbumSortKey`.
+ * Urutkan daftar album menggunakan Merge Sort manual.
  */
 export function sortAlbums(
   albums: readonly AlbumSummary[],
@@ -264,29 +227,14 @@ export function sortAlbums(
   return mergeSortGeneric(albums, (a, b) => {
     if (sortKey === "tracks") {
       if (b.trackCount !== a.trackCount) return b.trackCount - a.trackCount;
-      const imgDiff = (b.img ? 1 : 0) - (a.img ? 1 : 0);
-      if (imgDiff !== 0) return imgDiff;
       return (b.avgPopularity ?? -1) - (a.avgPopularity ?? -1);
     }
-
     if (sortKey === "popularity") {
-      const pa = a.avgPopularity ?? -1;
-      const pb = b.avgPopularity ?? -1;
-      if (pb !== pa) return pb - pa;
-      return b.trackCount - a.trackCount;
+      return (b.avgPopularity ?? -1) - (a.avgPopularity ?? -1);
     }
-
     if (sortKey === "newest") {
-      const ya = a.year ?? -1;
-      const yb = b.year ?? -1;
-      if (yb !== ya) return yb - ya;
-      return b.trackCount - a.trackCount;
+      return (b.year ?? -1) - (a.year ?? -1);
     }
-
-    // oldest
-    const ya = a.year ?? Number.MAX_SAFE_INTEGER;
-    const yb = b.year ?? Number.MAX_SAFE_INTEGER;
-    if (ya !== yb) return ya - yb;
-    return b.trackCount - a.trackCount;
+    return (a.year ?? 9999) - (b.year ?? 9999);
   });
 }

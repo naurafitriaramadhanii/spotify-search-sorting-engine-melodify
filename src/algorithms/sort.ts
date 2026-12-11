@@ -2,47 +2,37 @@ import type { Song, SortDirection, SortFieldKey, SortResult } from "@/types/musi
 
 /**
  * ============================================================================
- * MELODIFY SORTING ENGINE — MANUAL IMPLEMENTATIONS (NO Array.prototype.sort)
+ * ALGORITMA SORTING MANUAL (SIMPLE & BASIC — TANPA Array.prototype.sort)
  * ============================================================================
- *
- * Implements two classic comparison-based O(N log N) sorting algorithms from scratch:
- *   1. Merge Sort  — Top-down divide-and-conquer, guaranteed stable O(N log N) worst-case.
- *   2. Quick Sort  — Iterative 3-way Dutch National Flag partitioning with median-of-three
- *                    pivot selection, resilient to duplicate values.
- *
- * Supports:
- *   - `popularity` (numeric 0..100 score from Music_enriched.csv)
- *   - `year`       (numeric YYYYMMDD parsed from release_date / year — never alphabetical)
- *   - All 8 numeric Spotify audio features
- *
- * Missing/null values are handled safely and always placed at the end regardless
- * of ascending/descending order.
+ * 1. Merge Sort : Divide & Conquer klasik — O(N log N)
+ * 2. Quick Sort : Partition klasik (less / equal / greater) — O(N log N) rata-rata
  */
 
-function extractNumericSortValue(song: Song, field: SortFieldKey): number | null {
+// Ambil nilai angka yang akan diurutkan (popularity, releaseDateNum, atau fitur audio)
+function getSortValue(song: Song, field: SortFieldKey): number | null {
   if (field === "popularity") return song.popularity;
   if (field === "year") return song.releaseDateNum;
   return song[field];
 }
 
-function compareNullableNumeric(
+// Bandingkan dua nilai angka secara aman (nilai kosong/null selalu diletakkan di akhir)
+function compareValues(
   a: number | null,
   b: number | null,
   direction: SortDirection
 ): number {
   if (a === null && b === null) return 0;
-  if (a === null) return 1; // Always place missing values at the end
+  if (a === null) return 1;
   if (b === null) return -1;
   return direction === "asc" ? a - b : b - a;
 }
 
 /**
  * ----------------------------------------------------------------------------
- * 1. MERGE SORT (Top-Down with Pre-Allocated Auxiliary Buffer)
+ * 1. MERGE SORT (Rekursif Divide & Conquer Klasik)
  * ----------------------------------------------------------------------------
- * Time Complexity : O(N log N) Best / Average / Worst
- * Space Complexity: O(N) auxiliary buffer + O(log N) call stack
- * Stability       : Stable
+ * Kompleksitas Waktu : O(N log N)
+ * Kompleksitas Ruang : O(N)
  */
 export function mergeSortSongs(
   songs: readonly Song[],
@@ -50,90 +40,67 @@ export function mergeSortSongs(
   direction: SortDirection = "desc"
 ): SortResult {
   const start = performance.now();
-  const n = songs.length;
-
-  const arr: Song[] = new Array(n);
-  const vals: Array<number | null> = new Array(n);
-  for (let i = 0; i < n; i++) {
-    arr[i] = songs[i];
-    vals[i] = extractNumericSortValue(songs[i], feature);
-  }
-
-  const bufSongs: Song[] = new Array(n);
-  const bufVals: Array<number | null> = new Array(n);
   let comparisons = 0;
   let merges = 0;
 
-  function merge(left: number, mid: number, right: number): void {
-    let i = left;
-    let j = mid + 1;
-    let k = left;
+  function merge(left: Song[], right: Song[]): Song[] {
+    const result: Song[] = [];
+    let i = 0;
+    let j = 0;
 
-    while (i <= mid && j <= right) {
+    while (i < left.length && j < right.length) {
       comparisons++;
-      const cmp = compareNullableNumeric(vals[i], vals[j], direction);
+      const cmp = compareValues(
+        getSortValue(left[i], feature),
+        getSortValue(right[j], feature),
+        direction
+      );
+
       if (cmp <= 0) {
-        bufSongs[k] = arr[i];
-        bufVals[k] = vals[i];
+        result.push(left[i]);
         i++;
       } else {
-        bufSongs[k] = arr[j];
-        bufVals[k] = vals[j];
+        result.push(right[j]);
         j++;
       }
-      k++;
       merges++;
     }
 
-    while (i <= mid) {
-      bufSongs[k] = arr[i];
-      bufVals[k] = vals[i];
+    while (i < left.length) {
+      result.push(left[i]);
       i++;
-      k++;
       merges++;
     }
 
-    while (j <= right) {
-      bufSongs[k] = arr[j];
-      bufVals[k] = vals[j];
+    while (j < right.length) {
+      result.push(right[j]);
       j++;
-      k++;
       merges++;
     }
 
-    for (let idx = left; idx <= right; idx++) {
-      arr[idx] = bufSongs[idx];
-      vals[idx] = bufVals[idx];
-    }
+    return result;
   }
 
-  function sortRange(left: number, right: number): void {
-    if (left >= right) return;
-    const mid = left + ((right - left) >> 1);
-    sortRange(left, mid);
-    sortRange(mid + 1, right);
+  function sort(list: Song[]): Song[] {
+    if (list.length <= 1) return list;
 
-    comparisons++;
-    if (compareNullableNumeric(vals[mid], vals[mid + 1], direction) <= 0) {
-      return;
-    }
+    const mid = Math.floor(list.length / 2);
+    const left = sort(list.slice(0, mid));
+    const right = sort(list.slice(mid));
 
-    merge(left, mid, right);
+    return merge(left, right);
   }
 
-  if (n > 1) {
-    sortRange(0, n - 1);
-  }
-
+  const sorted = sort(songs.slice());
   const executionTimeMs = performance.now() - start;
 
   return {
-    songs: arr,
+    songs: sorted,
     metrics: {
       algorithm: "merge",
       feature,
       direction,
-      itemCount: n,
+      itemCount: songs.length,
       comparisons,
       swapsOrMerges: merges,
       executionTimeMs,
@@ -143,10 +110,10 @@ export function mergeSortSongs(
 
 /**
  * ----------------------------------------------------------------------------
- * 2. QUICK SORT (Iterative 3-Way Partitioning + Median-of-Three Pivot)
+ * 2. QUICK SORT (Partition Klasik: less / equal / greater)
  * ----------------------------------------------------------------------------
- * Time Complexity : O(N log N) avg, O(N) on heavy duplicates (popularity/year!)
- * Space Complexity: O(log N) explicit stack frames
+ * Kompleksitas Waktu : O(N log N) rata-rata, O(N) jika banyak nilai sama
+ * Kompleksitas Ruang : O(N)
  */
 export function quickSortSongs(
   songs: readonly Song[],
@@ -154,245 +121,117 @@ export function quickSortSongs(
   direction: SortDirection = "desc"
 ): SortResult {
   const start = performance.now();
-  const n = songs.length;
-
-  const arr: Song[] = new Array(n);
-  const vals: Array<number | null> = new Array(n);
-  for (let i = 0; i < n; i++) {
-    arr[i] = songs[i];
-    vals[i] = extractNumericSortValue(songs[i], feature);
-  }
-
   let comparisons = 0;
-  let swaps = 0;
+  let moves = 0;
 
-  function swap(i: number, j: number): void {
-    if (i === j) return;
-    const tmpS = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmpS;
-    const tmpV = vals[i];
-    vals[i] = vals[j];
-    vals[j] = tmpV;
-    swaps++;
-  }
+  function sort(list: Song[]): Song[] {
+    if (list.length <= 1) return list;
 
-  function insertionSortSubrange(low: number, high: number): void {
-    for (let i = low + 1; i <= high; i++) {
-      const keySong = arr[i];
-      const keyVal = vals[i];
-      let j = i - 1;
-      while (j >= low) {
-        comparisons++;
-        if (compareNullableNumeric(vals[j], keyVal, direction) > 0) {
-          arr[j + 1] = arr[j];
-          vals[j + 1] = vals[j];
-          swaps++;
-          j--;
-        } else {
-          break;
-        }
-      }
-      arr[j + 1] = keySong;
-      vals[j + 1] = keyVal;
-    }
-  }
+    // Pilih elemen tengah sebagai pivot
+    const mid = Math.floor(list.length / 2);
+    const pivotValue = getSortValue(list[mid], feature);
 
-  function medianOfThreeIndex(low: number, mid: number, high: number): number {
-    const a = vals[low];
-    const b = vals[mid];
-    const c = vals[high];
-    comparisons += 2;
-    const ab = compareNullableNumeric(a, b, direction);
-    const bc = compareNullableNumeric(b, c, direction);
-    const ac = compareNullableNumeric(a, c, direction);
-    if ((ab <= 0 && bc <= 0) || (bc >= 0 && ab >= 0)) return mid;
-    if ((ab >= 0 && ac <= 0) || (ac >= 0 && ab <= 0)) return low;
-    return high;
-  }
+    const less: Song[] = [];
+    const equal: Song[] = [];
+    const greater: Song[] = [];
 
-  if (n > 1) {
-    const stackLow: number[] = [0];
-    const stackHigh: number[] = [n - 1];
+    for (let i = 0; i < list.length; i++) {
+      comparisons++;
+      const cmp = compareValues(
+        getSortValue(list[i], feature),
+        pivotValue,
+        direction
+      );
 
-    while (stackLow.length > 0) {
-      const low = stackLow.pop()!;
-      const high = stackHigh.pop()!;
-
-      if (high - low <= 16) {
-        insertionSortSubrange(low, high);
-        continue;
-      }
-
-      const mid = low + ((high - low) >> 1);
-      const pivotIdx = medianOfThreeIndex(low, mid, high);
-      swap(low, pivotIdx);
-
-      const pivotVal = vals[low];
-      let lt = low;
-      let i = low + 1;
-      let gt = high;
-
-      while (i <= gt) {
-        comparisons++;
-        const cmp = compareNullableNumeric(vals[i], pivotVal, direction);
-        if (cmp < 0) {
-          swap(lt, i);
-          lt++;
-          i++;
-        } else if (cmp > 0) {
-          swap(i, gt);
-          gt--;
-        } else {
-          i++;
-        }
-      }
-
-      const leftSize = lt - 1 - low;
-      const rightSize = high - (gt + 1);
-      if (leftSize > rightSize) {
-        if (low < lt - 1) {
-          stackLow.push(low);
-          stackHigh.push(lt - 1);
-        }
-        if (gt + 1 < high) {
-          stackLow.push(gt + 1);
-          stackHigh.push(high);
-        }
+      if (cmp < 0) {
+        less.push(list[i]);
+      } else if (cmp > 0) {
+        greater.push(list[i]);
       } else {
-        if (gt + 1 < high) {
-          stackLow.push(gt + 1);
-          stackHigh.push(high);
-        }
-        if (low < lt - 1) {
-          stackLow.push(low);
-          stackHigh.push(lt - 1);
-        }
+        equal.push(list[i]);
       }
+      moves++;
     }
+
+    return [...sort(less), ...equal, ...sort(greater)];
   }
 
+  const sorted = sort(songs.slice());
   const executionTimeMs = performance.now() - start;
 
   return {
-    songs: arr,
+    songs: sorted,
     metrics: {
       algorithm: "quick",
       feature,
       direction,
-      itemCount: n,
+      itemCount: songs.length,
       comparisons,
-      swapsOrMerges: swaps,
+      swapsOrMerges: moves,
       executionTimeMs,
     },
   };
 }
 
 /**
- * Generic Stable Merge Sort helper for string keys (Binary Search index).
- * Time Complexity: O(N log N), Space Complexity: O(N)
- */
-export function mergeSortByStringKey<T>(
-  items: readonly T[],
-  getKey: (item: T) => string
-): T[] {
-  const n = items.length;
-  const arr: T[] = new Array(n);
-  const keys: string[] = new Array(n);
-  for (let i = 0; i < n; i++) {
-    arr[i] = items[i];
-    keys[i] = getKey(items[i]);
-  }
-
-  const bufArr: T[] = new Array(n);
-  const bufKeys: string[] = new Array(n);
-
-  function sort(left: number, right: number): void {
-    if (left >= right) return;
-    const mid = left + ((right - left) >> 1);
-    sort(left, mid);
-    sort(mid + 1, right);
-
-    let i = left;
-    let j = mid + 1;
-    let k = left;
-
-    while (i <= mid && j <= right) {
-      if (keys[i] <= keys[j]) {
-        bufArr[k] = arr[i];
-        bufKeys[k] = keys[i];
-        i++;
-      } else {
-        bufArr[k] = arr[j];
-        bufKeys[k] = keys[j];
-        j++;
-      }
-      k++;
-    }
-
-    while (i <= mid) {
-      bufArr[k] = arr[i];
-      bufKeys[k] = keys[i];
-      i++;
-      k++;
-    }
-
-    while (j <= right) {
-      bufArr[k] = arr[j];
-      bufKeys[k] = keys[j];
-      j++;
-      k++;
-    }
-
-    for (let idx = left; idx <= right; idx++) {
-      arr[idx] = bufArr[idx];
-      keys[idx] = bufKeys[idx];
-    }
-  }
-
-  if (n > 1) {
-    sort(0, n - 1);
-  }
-  return arr;
-}
-
-/**
- * Generic Stable Merge Sort with custom comparator (used for Album sorting & Top Songs).
- * Time Complexity: O(N log N), Space Complexity: O(N)
+ * Helper Merge Sort sederhana untuk tipe data umum (dipakai untuk Album & Top Songs).
+ * Kompleksitas Waktu : O(N log N)
+ * Kompleksitas Ruang : O(N)
  */
 export function mergeSortGeneric<T>(
   items: readonly T[],
   compareFn: (a: T, b: T) => number
 ): T[] {
-  const n = items.length;
-  const arr: T[] = new Array(n);
-  for (let i = 0; i < n; i++) arr[i] = items[i];
-  const buf: T[] = new Array(n);
+  function merge(left: T[], right: T[]): T[] {
+    const result: T[] = [];
+    let i = 0;
+    let j = 0;
 
-  function sort(left: number, right: number): void {
-    if (left >= right) return;
-    const mid = left + ((right - left) >> 1);
-    sort(left, mid);
-    sort(mid + 1, right);
-
-    if (compareFn(arr[mid], arr[mid + 1]) <= 0) return;
-
-    let i = left;
-    let j = mid + 1;
-    let k = left;
-
-    while (i <= mid && j <= right) {
-      if (compareFn(arr[i], arr[j]) <= 0) {
-        buf[k++] = arr[i++];
+    while (i < left.length && j < right.length) {
+      if (compareFn(left[i], right[j]) <= 0) {
+        result.push(left[i]);
+        i++;
       } else {
-        buf[k++] = arr[j++];
+        result.push(right[j]);
+        j++;
       }
     }
-    while (i <= mid) buf[k++] = arr[i++];
-    while (j <= right) buf[k++] = arr[j++];
-    for (let idx = left; idx <= right; idx++) arr[idx] = buf[idx];
+
+    while (i < left.length) {
+      result.push(left[i]);
+      i++;
+    }
+
+    while (j < right.length) {
+      result.push(right[j]);
+      j++;
+    }
+
+    return result;
   }
 
-  if (n > 1) sort(0, n - 1);
-  return arr;
+  function sort(list: T[]): T[] {
+    if (list.length <= 1) return list;
+    const mid = Math.floor(list.length / 2);
+    return merge(sort(list.slice(0, mid)), sort(list.slice(mid)));
+  }
+
+  return sort(items.slice());
+}
+
+/**
+ * Helper Merge Sort sederhana berdasarkan key string (untuk indeks Binary Search).
+ * Kompleksitas Waktu : O(N log N)
+ */
+export function mergeSortByStringKey<T>(
+  items: readonly T[],
+  getKey: (item: T) => string
+): T[] {
+  return mergeSortGeneric(items, (a, b) => {
+    const ka = getKey(a);
+    const kb = getKey(b);
+    if (ka < kb) return -1;
+    if (ka > kb) return 1;
+    return 0;
+  });
 }

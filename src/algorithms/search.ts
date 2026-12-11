@@ -3,70 +3,43 @@ import { mergeSortByStringKey } from "./sort";
 
 /**
  * ============================================================================
- * MELODIFY SEARCH ENGINE — TRIE (PREFIX TREE) + BINARY SEARCH + LINEAR BASELINE
+ * ALGORITMA SEARCHING MANUAL (SIMPLE & BASIC — TANPA Array.prototype.filter)
  * ============================================================================
- *
- * Implements three search strategies explicitly from scratch (zero Array.filter /
- * built-in Array.sort usage in the core algorithms):
- *   1. MusicTrie              — O(P + K) instant prefix & multi-token autocomplete
- *   2. MusicBinarySearchIndex — O(log N + K) lower-bound / upper-bound binary search
- *   3. linearSearchSongs      — O(N * M) full-scan baseline for real-time speedup comparison
+ * 1. Trie (Prefix Tree) : Pencarian awalan cepat O(P + K)
+ * 2. Binary Search      : Pencarian bagi dua pada array terurut O(log N + K)
+ * 3. Linear Search      : Pemindaian berurutan O(N) sebagai pembanding
  */
 
-function normalizeText(input: string): string {
-  return input
+// Ubah teks menjadi huruf kecil dan bersihkan simbol agar pencarian lebih akurat
+function cleanText(text: string): string {
+  return text
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function tokenize(input: string): string[] {
-  const norm = normalizeText(input);
-  if (!norm) return [];
-  const tokens: string[] = [];
-  let start = 0;
-  for (let i = 0; i <= norm.length; i++) {
-    if (i === norm.length || norm.charCodeAt(i) === 32) {
-      if (i > start) {
-        tokens.push(norm.slice(start, i));
-      }
-      start = i + 1;
-    }
-  }
-  return tokens;
-}
-
 /**
  * ----------------------------------------------------------------------------
- * 1. TRIE (PREFIX TREE) NODE & INDEX
+ * 1. TRIE (PREFIX TREE) SEDERHANA
  * ----------------------------------------------------------------------------
- * Each node stores child edges keyed by character code (Map<number, TrieNode>)
- * and a compact list of song indices whose indexed token ends at this node.
- *
- * Time Complexity:
- *   - Build (insert all songs) : O(N * L) where N = songs, L = avg indexed characters
- *   - Single-token Prefix Query: O(P + K) where P = query length, K = visited subtree nodes/matches
- *   - Multi-token Prefix Query : O(sum(P_i + K_i)) with O(1) bitmap intersection
- * Space Complexity:
- *   - O(M + T) where M = unique Trie prefix nodes, T = total indexed postings
+ * Kompleksitas Waktu :
+ *   - Build  : O(N * L) — N = jumlah lagu, L = panjang kata
+ *   - Search : O(P + K) — P = panjang query, K = jumlah hasil yang dikumpulkan
+ * Kompleksitas Ruang : O(M) — M = total node huruf pada Trie
  */
 class TrieNode {
-  children: Map<number, TrieNode> = new Map();
-  /** Song indices matching exact phrase/token ending at this node */
+  children: Map<string, TrieNode> = new Map();
   songIndices: number[] = [];
 }
 
 export class MusicTrie {
-  private readonly root: TrieNode = new TrieNode();
-  private readonly songs: readonly Song[];
-  private readonly visitedStamp: Uint32Array;
-  private currentStamp = 1;
+  private root: TrieNode = new TrieNode();
+  private songs: readonly Song[];
   private totalNodes = 1;
 
   constructor(songs: readonly Song[]) {
     this.songs = songs;
-    this.visitedStamp = new Uint32Array(songs.length);
     this.buildIndex();
   }
 
@@ -74,114 +47,46 @@ export class MusicTrie {
     return this.totalNodes;
   }
 
-  private insertTerm(term: string, songIdx: number): void {
-    if (!term) return;
-    let node = this.root;
-    // Cap indexed prefix length to 28 chars to keep Trie memory lean on long titles
-    const maxLen = term.length < 28 ? term.length : 28;
-    for (let i = 0; i < maxLen; i++) {
-      const code = term.charCodeAt(i);
-      let next = node.children.get(code);
-      if (!next) {
-        next = new TrieNode();
-        node.children.set(code, next);
+  // Masukkan satu kata/frasa ke dalam Trie
+  private insert(word: string, songIdx: number): void {
+    if (!word) return;
+    let current = this.root;
+    const text = word.slice(0, 28); // Batasi panjang agar hemat memori
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      if (!current.children.has(char)) {
+        current.children.set(char, new TrieNode());
         this.totalNodes++;
       }
-      node = next;
+      current = current.children.get(char)!;
     }
-    const list = node.songIndices;
+
+    const list = current.songIndices;
     if (list.length === 0 || list[list.length - 1] !== songIdx) {
       list.push(songIdx);
     }
   }
 
+  // Bangun Trie dari judul lagu, nama artis, dan kata-kata di dalamnya
   private buildIndex(): void {
     for (let i = 0; i < this.songs.length; i++) {
-      const song = this.songs[i];
-      const normName = normalizeText(song.name);
-      const normArtist = normalizeText(song.artist);
+      const name = cleanText(this.songs[i].name);
+      const artist = cleanText(this.songs[i].artist);
 
-      // Index full normalized strings for exact prefix priority
-      this.insertTerm(normName, i);
-      this.insertTerm(normArtist, i);
+      this.insert(name, i);
+      this.insert(artist, i);
 
-      // Index individual word tokens so queries like "lights" match "Blinding Lights"
-      const nameTokens = tokenize(normName);
-      for (let t = 0; t < nameTokens.length; t++) {
-        if (nameTokens[t].length >= 2) {
-          this.insertTerm(nameTokens[t], i);
-        }
-      }
-
-      const artistTokens = tokenize(normArtist);
-      for (let t = 0; t < artistTokens.length; t++) {
-        if (artistTokens[t].length >= 2) {
-          this.insertTerm(artistTokens[t], i);
+      const words = `${name} ${artist}`.split(" ");
+      for (let w = 0; w < words.length; w++) {
+        if (words[w].length >= 2) {
+          this.insert(words[w], i);
         }
       }
     }
   }
 
-  private nextStamp(): number {
-    this.currentStamp++;
-    if (this.currentStamp >= 0xfffffff0) {
-      this.visitedStamp.fill(0);
-      this.currentStamp = 1;
-    }
-    return this.currentStamp;
-  }
-
-  /**
-   * Traverses down the Trie for `prefix`, then runs iterative DFS over the subtree
-   * to collect unique matching song indices.
-   */
-  private collectPrefixMatches(
-    prefix: string,
-    maxCollect: number
-  ): { indices: number[]; nodesVisited: number } {
-    let node: TrieNode | undefined = this.root;
-    let nodesVisited = 1;
-
-    for (let i = 0; i < prefix.length; i++) {
-      node = node.children.get(prefix.charCodeAt(i));
-      nodesVisited++;
-      if (!node) {
-        return { indices: [], nodesVisited };
-      }
-    }
-
-    const stamp = this.nextStamp();
-    const results: number[] = [];
-    const stack: TrieNode[] = [node];
-
-    while (stack.length > 0 && results.length < maxCollect) {
-      const curr = stack.pop()!;
-      nodesVisited++;
-
-      const postings = curr.songIndices;
-      for (let p = 0; p < postings.length; p++) {
-        const idx = postings[p];
-        if (this.visitedStamp[idx] !== stamp) {
-          this.visitedStamp[idx] = stamp;
-          results.push(idx);
-          if (results.length >= maxCollect) break;
-        }
-      }
-
-      if (results.length < maxCollect && curr.children.size > 0) {
-        curr.children.forEach((child) => {
-          stack.push(child);
-        });
-      }
-    }
-
-    return { indices: results, nodesVisited };
-  }
-
-  /**
-   * Executes instant prefix search with O(P + K) Trie lookup.
-   * For multi-word queries, collects candidate sets per token and intersects them.
-   */
+  // Cari semua lagu yang cocok dengan awalan (prefix) query
   public search(
     rawQuery: string,
     limit = 24
@@ -192,75 +97,54 @@ export class MusicTrie {
     nodesVisited: number;
   } {
     const start = performance.now();
-    const normQuery = normalizeText(rawQuery);
-    if (!normQuery) {
-      return {
-        matches: [],
-        totalMatches: 0,
-        executionTimeMs: performance.now() - start,
-        nodesVisited: 0,
-      };
+    const query = cleanText(rawQuery);
+    if (!query) {
+      return { matches: [], totalMatches: 0, executionTimeMs: 0, nodesVisited: 0 };
     }
 
-    const tokens = tokenize(normQuery);
-    let nodesVisited = 0;
+    // Langkah 1: Telusuri huruf query satu per satu dari root
+    let current: TrieNode | undefined = this.root;
+    let nodesVisited = 1;
 
-    // First try full-phrase prefix match for crispest autocomplete relevance
-    const phraseRes = this.collectPrefixMatches(normQuery, limit * 4);
-    nodesVisited += phraseRes.nodesVisited;
-
-    let candidateIndices = phraseRes.indices;
-
-    // If multi-word query had fewer phrase matches, intersect per-token Trie postings
-    if (tokens.length > 1 && candidateIndices.length < limit) {
-      const tokenSets: number[][] = [];
-      for (let t = 0; t < tokens.length; t++) {
-        const res = this.collectPrefixMatches(tokens[t], 400);
-        nodesVisited += res.nodesVisited;
-        tokenSets.push(res.indices);
-      }
-
-      if (tokenSets.length > 0 && tokenSets[0].length > 0) {
-        // Intersect token sets using stamp counter array (O(sum(|S_i|)))
-        const baseStamp = this.nextStamp();
-        const counts = new Map<number, number>();
-
-        for (let t = 0; t < tokenSets.length; t++) {
-          const set = tokenSets[t];
-          for (let j = 0; j < set.length; j++) {
-            const idx = set[j];
-            counts.set(idx, (counts.get(idx) ?? 0) + 1);
-          }
-        }
-
-        const merged: number[] = [];
-        for (let i = 0; i < candidateIndices.length; i++) {
-          const idx = candidateIndices[i];
-          this.visitedStamp[idx] = baseStamp;
-          merged.push(idx);
-        }
-
-        counts.forEach((count, idx) => {
-          if (count === tokens.length && this.visitedStamp[idx] !== baseStamp) {
-            this.visitedStamp[idx] = baseStamp;
-            merged.push(idx);
-          }
-        });
-
-        candidateIndices = merged;
+    for (let i = 0; i < query.length; i++) {
+      current = current.children.get(query[i]);
+      nodesVisited++;
+      if (!current) {
+        return {
+          matches: [],
+          totalMatches: 0,
+          executionTimeMs: performance.now() - start,
+          nodesVisited,
+        };
       }
     }
 
-    const totalMatches = candidateIndices.length;
-    const outCount = totalMatches < limit ? totalMatches : limit;
-    const matches: Song[] = new Array(outCount);
-    for (let i = 0; i < outCount; i++) {
-      matches[i] = this.songs[candidateIndices[i]];
+    // Langkah 2: Kumpulkan lagu dari subtree menggunakan DFS sederhana
+    const visitedSong = new Set<number>();
+    const matches: Song[] = [];
+    const stack: TrieNode[] = [current];
+
+    while (stack.length > 0 && matches.length < limit) {
+      const node = stack.pop()!;
+      nodesVisited++;
+
+      for (let i = 0; i < node.songIndices.length; i++) {
+        const idx = node.songIndices[i];
+        if (!visitedSong.has(idx)) {
+          visitedSong.add(idx);
+          matches.push(this.songs[idx]);
+          if (matches.length >= limit) break;
+        }
+      }
+
+      if (matches.length < limit) {
+        node.children.forEach((child) => stack.push(child));
+      }
     }
 
     return {
       matches,
-      totalMatches,
+      totalMatches: matches.length,
       executionTimeMs: performance.now() - start,
       nodesVisited,
     };
@@ -269,84 +153,61 @@ export class MusicTrie {
 
 /**
  * ----------------------------------------------------------------------------
- * 2. BINARY SEARCH INDEX (Sorted Arrays + Manual Lower-Bound / Upper-Bound)
+ * 2. BINARY SEARCH INDEX SEDERHANA
  * ----------------------------------------------------------------------------
- * Maintains two pre-sorted index tables (by normalized track name and by artist),
- * sorted manually via our Merge Sort (`mergeSortByStringKey`).
- *
- * Time Complexity:
- *   - Build : O(N log N) via manual Merge Sort
- *   - Query : O(log N + K) where N = dataset size, K = range of prefix matches
- * Space Complexity:
- *   - O(N)
+ * Kompleksitas Waktu :
+ *   - Build  : O(N log N) menggunakan Merge Sort manual
+ *   - Search : O(log N + K)
+ * Kompleksitas Ruang : O(N)
  */
-interface IndexedKey {
+interface SearchEntry {
   key: string;
   songIdx: number;
 }
 
 export class MusicBinarySearchIndex {
-  private readonly songs: readonly Song[];
-  private readonly byName: IndexedKey[];
-  private readonly byArtist: IndexedKey[];
-  private readonly visitedStamp: Uint32Array;
-  private stamp = 1;
+  private songs: readonly Song[];
+  private byName: SearchEntry[];
+  private byArtist: SearchEntry[];
 
   constructor(songs: readonly Song[]) {
     this.songs = songs;
-    this.visitedStamp = new Uint32Array(songs.length);
+    const nameList: SearchEntry[] = [];
+    const artistList: SearchEntry[] = [];
 
-    const nameEntries: IndexedKey[] = new Array(songs.length);
-    const artistEntries: IndexedKey[] = new Array(songs.length);
     for (let i = 0; i < songs.length; i++) {
-      nameEntries[i] = { key: normalizeText(songs[i].name), songIdx: i };
-      artistEntries[i] = { key: normalizeText(songs[i].artist), songIdx: i };
+      nameList.push({ key: cleanText(songs[i].name), songIdx: i });
+      artistList.push({ key: cleanText(songs[i].artist), songIdx: i });
     }
 
-    this.byName = mergeSortByStringKey(nameEntries, (e) => e.key);
-    this.byArtist = mergeSortByStringKey(artistEntries, (e) => e.key);
+    // Urutkan array menggunakan Merge Sort manual
+    this.byName = mergeSortByStringKey(nameList, (item) => item.key);
+    this.byArtist = mergeSortByStringKey(artistList, (item) => item.key);
   }
 
-  /**
-   * Manual Lower-Bound Binary Search: finds the first index `i` such that
-   * `entries[i].key >= prefix`.
-   * Complexity: O(log N)
-   */
-  private lowerBound(
-    entries: readonly IndexedKey[],
+  // Binary Search dasar: cari posisi pertama dengan key >= prefix
+  private findStartIndex(
+    list: SearchEntry[],
     prefix: string
   ): { index: number; comparisons: number } {
     let low = 0;
-    let high = entries.length;
+    let high = list.length - 1;
+    let firstIndex = list.length;
     let comparisons = 0;
 
-    while (low < high) {
-      const mid = low + ((high - low) >> 1);
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
       comparisons++;
-      if (entries[mid].key < prefix) {
-        low = mid + 1;
+
+      if (list[mid].key >= prefix) {
+        firstIndex = mid;
+        high = mid - 1;
       } else {
-        high = mid;
+        low = mid + 1;
       }
     }
 
-    return { index: low, comparisons };
-  }
-
-  /**
-   * Manual Upper-Bound Binary Search for prefix range:
-   * creates sentinel `upperPrefix` by incrementing the last char code,
-   * finding the exclusive end index of all keys starting with `prefix`.
-   * Complexity: O(log N)
-   */
-  private upperBoundPrefix(
-    entries: readonly IndexedKey[],
-    prefix: string
-  ): { index: number; comparisons: number } {
-    const upperPrefix =
-      prefix.slice(0, -1) +
-      String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1);
-    return this.lowerBound(entries, upperPrefix);
+    return { index: firstIndex, comparisons };
   }
 
   public search(
@@ -359,59 +220,36 @@ export class MusicBinarySearchIndex {
     comparisons: number;
   } {
     const start = performance.now();
-    const prefix = normalizeText(rawQuery);
+    const prefix = cleanText(rawQuery);
     if (!prefix) {
-      return {
-        matches: [],
-        totalMatches: 0,
-        executionTimeMs: performance.now() - start,
-        comparisons: 0,
-      };
+      return { matches: [], totalMatches: 0, executionTimeMs: 0, comparisons: 0 };
     }
 
-    this.stamp++;
-    if (this.stamp >= 0xfffffff0) {
-      this.visitedStamp.fill(0);
-      this.stamp = 1;
-    }
-
-    const nameLo = this.lowerBound(this.byName, prefix);
-    const nameHi = this.upperBoundPrefix(this.byName, prefix);
-
-    const artistLo = this.lowerBound(this.byArtist, prefix);
-    const artistHi = this.upperBoundPrefix(this.byArtist, prefix);
-
-    let comparisons =
-      nameLo.comparisons +
-      nameHi.comparisons +
-      artistLo.comparisons +
-      artistHi.comparisons;
-
+    const visited = new Set<number>();
     const matches: Song[] = [];
     let totalMatches = 0;
+    let comparisons = 0;
 
-    for (let i = nameLo.index; i < nameHi.index; i++) {
-      const idx = this.byName[i].songIdx;
-      if (this.visitedStamp[idx] !== this.stamp) {
-        this.visitedStamp[idx] = this.stamp;
-        totalMatches++;
-        if (matches.length < limit) {
-          matches.push(this.songs[idx]);
-        }
-      }
-      comparisons++;
-    }
+    // Cari pada daftar judul lagu dan daftar artis
+    const tables = [this.byName, this.byArtist];
+    for (let t = 0; t < tables.length; t++) {
+      const table = tables[t];
+      const found = this.findStartIndex(table, prefix);
+      comparisons += found.comparisons;
 
-    for (let i = artistLo.index; i < artistHi.index; i++) {
-      const idx = this.byArtist[i].songIdx;
-      if (this.visitedStamp[idx] !== this.stamp) {
-        this.visitedStamp[idx] = this.stamp;
-        totalMatches++;
-        if (matches.length < limit) {
-          matches.push(this.songs[idx]);
+      let i = found.index;
+      while (i < table.length && table[i].key.startsWith(prefix)) {
+        comparisons++;
+        const songIdx = table[i].songIdx;
+        if (!visited.has(songIdx)) {
+          visited.add(songIdx);
+          totalMatches++;
+          if (matches.length < limit) {
+            matches.push(this.songs[songIdx]);
+          }
         }
+        i++;
       }
-      comparisons++;
     }
 
     return {
@@ -425,13 +263,8 @@ export class MusicBinarySearchIndex {
 
 /**
  * ----------------------------------------------------------------------------
- * 3. LINEAR SEARCH BASELINE (Manual O(N) Sequential Scan)
+ * 3. LINEAR SEARCH BASELINE (Pemindaian Berurutan O(N))
  * ----------------------------------------------------------------------------
- * Used strictly as a performance baseline so the UI can display real millisecond
- * comparisons between Trie / Binary Search and brute-force Linear Search.
- *
- * Time Complexity : O(N * M) where N = total songs, M = avg title/artist length
- * Space Complexity: O(K) where K = limit
  */
 export function linearSearchSongs(
   songs: readonly Song[],
@@ -444,14 +277,9 @@ export function linearSearchSongs(
   comparisons: number;
 } {
   const start = performance.now();
-  const query = normalizeText(rawQuery);
+  const query = cleanText(rawQuery);
   if (!query) {
-    return {
-      matches: [],
-      totalMatches: 0,
-      executionTimeMs: performance.now() - start,
-      comparisons: 0,
-    };
+    return { matches: [], totalMatches: 0, executionTimeMs: 0, comparisons: 0 };
   }
 
   const matches: Song[] = [];
@@ -459,14 +287,14 @@ export function linearSearchSongs(
   let comparisons = 0;
 
   for (let i = 0; i < songs.length; i++) {
-    const song = songs[i];
     comparisons += 2;
-    const nameHit = song.name.toLowerCase().includes(query);
-    const artistHit = !nameHit && song.artist.toLowerCase().includes(query);
-    if (nameHit || artistHit) {
+    const nameMatch = songs[i].name.toLowerCase().includes(query);
+    const artistMatch = songs[i].artist.toLowerCase().includes(query);
+
+    if (nameMatch || artistMatch) {
       totalMatches++;
       if (matches.length < limit) {
-        matches.push(song);
+        matches.push(songs[i]);
       }
     }
   }
@@ -480,8 +308,7 @@ export function linearSearchSongs(
 }
 
 /**
- * Unified Search Facade that runs the requested algorithm alongside the Linear Search
- * baseline to compute real-time speedup metrics.
+ * Fungsi utama pencarian yang membandingkan algoritma terpilih dengan Linear Search.
  */
 export function executeSearchWithBaseline(
   algorithm: SearchAlgorithmType,
@@ -508,28 +335,28 @@ export function executeSearchWithBaseline(
 
   if (algorithm === "binary") {
     const binRes = binaryIndex.search(query, limit);
-    const safeAlgoMs = Math.max(binRes.executionTimeMs, 0.005);
+    const safeMs = Math.max(binRes.executionTimeMs, 0.005);
     return {
       matches: binRes.matches,
       totalMatches: binRes.totalMatches,
       algorithm: "binary",
       executionTimeMs: binRes.executionTimeMs,
       linearBaselineMs: linearRes.executionTimeMs,
-      speedupFactor: Number((linearRes.executionTimeMs / safeAlgoMs).toFixed(1)),
+      speedupFactor: Number((linearRes.executionTimeMs / safeMs).toFixed(1)),
       nodesVisited: binRes.comparisons,
       query,
     };
   }
 
   const trieRes = trie.search(query, limit);
-  const safeAlgoMs = Math.max(trieRes.executionTimeMs, 0.005);
+  const safeMs = Math.max(trieRes.executionTimeMs, 0.005);
   return {
     matches: trieRes.matches,
     totalMatches: trieRes.totalMatches,
     algorithm: "trie",
     executionTimeMs: trieRes.executionTimeMs,
     linearBaselineMs: linearRes.executionTimeMs,
-    speedupFactor: Number((linearRes.executionTimeMs / safeAlgoMs).toFixed(1)),
+    speedupFactor: Number((linearRes.executionTimeMs / safeMs).toFixed(1)),
     nodesVisited: trieRes.nodesVisited,
     query,
   };
