@@ -159,7 +159,7 @@ export function MelodifyApp() {
   }, [engine, scrollToSection]);
 
   return (
-    <div className="relative min-h-screen bg-[#000000] pb-28">
+    <div className="relative min-h-screen pb-28">
       {/* Top Navbar: Vinyl Logo + Montserrat Brand + Discover / Albums / Popularity / Favorites + Solid Search Bar */}
       <Navbar
         activeTab={activeTab}

@@ -11,13 +11,18 @@
   }
 
   html {
-    background-color: #000000;
+    background-color: #050102;
     color: #ebe0c2;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #000000;
+    background-color: #050102;
+    background-image:
+      radial-gradient(ellipse 46% 68% at 0% 48%, rgba(92, 4, 7, 0.42), transparent 68%),
+      radial-gradient(ellipse 46% 68% at 100% 52%, rgba(80, 3, 6, 0.38), transparent 68%),
+      radial-gradient(ellipse 38% 85% at 50% 50%, rgba(0, 0, 0, 0.72), transparent 72%);
+    background-attachment: fixed;
     color: #ebe0c2;
   }
 }

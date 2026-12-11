@@ -34,7 +34,7 @@ export function HeroSection({
     <section className="relative overflow-hidden rounded-[2rem] bg-[#220C12] p-6 sm:p-10 lg:p-12 shadow-panel">
       {/* Concert Background Layer (30% opacity, flat dark base without gradient) */}
       <img
-        src="/images/concert-hero.jpg?v=2"
+        src="/images/concert-hero.jpg?v=3"
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-30 select-none"

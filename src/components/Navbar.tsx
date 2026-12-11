@@ -117,7 +117,7 @@ export function Navbar({
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
+    <header className="sticky top-0 z-50 w-full bg-[#090203]/92 backdrop-blur-md shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
         {/* Left: Vinyl Disc Logo + Montserrat "Melodify" Brand Title + Nav */}
         <div className="flex items-center gap-5 lg:gap-7">
@@ -367,7 +367,7 @@ export function Navbar({
       </div>
 
       {/* Tablet / Mobile Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto bg-[#000000] px-4 pb-2.5 lg:hidden">
+      <div className="flex items-center gap-2 overflow-x-auto bg-transparent px-4 pb-2.5 lg:hidden">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           return (
