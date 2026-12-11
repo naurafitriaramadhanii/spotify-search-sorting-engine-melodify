@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #142030;
+    color: #e9d8c8;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #142030;
+    background-image:
+      radial-gradient(ellipse 68% 48% at 12% -6%, rgba(111, 75, 242, 0.22), transparent 62%),
+      radial-gradient(ellipse 56% 45% at 88% 4%, rgba(115, 37, 83, 0.34), transparent 58%),
+      radial-gradient(ellipse 60% 45% at 50% 105%, rgba(36, 28, 64, 0.72), transparent 65%);
+    background-attachment: fixed;
+  }
+}
+
+/* Custom Sleek Dark Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0e1724;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #241c40;
+  border-radius: 9999px;
+  border: 2px solid #0e1724;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6f4bf2;
+}
+
+/* Range slider styling for player seekbar & volume */
+input[type="range"].melodify-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].melodify-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #cdf27e;
+  border: 2px solid #142030;
+  box-shadow: 0 0 12px rgba(205, 242, 126, 0.65);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].melodify-range:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+input[type="range"].melodify-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #cdf27e;
+  border: 2px solid #142030;
+  box-shadow: 0 0 12px rgba(205, 242, 126, 0.65);
+}
+
+@keyframes eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-eq-1 {
+  animation: eq-bar 0.72s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.56s ease-in-out infinite 0.15s;
+}
+.animate-eq-3 {
+  animation: eq-bar 0.68s ease-in-out infinite 0.28s;
+}
