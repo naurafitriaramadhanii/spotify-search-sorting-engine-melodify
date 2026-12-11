@@ -1,4 +1,4 @@
-# MELODIFY — Spotify Music Explorer & Smart Playlist Generator
+# MELODIFY —- Spotify Music Explorer & Smart Playlist Generator
 
 Aplikasi web **Music Explorer & Smart Playlist Generator** berbasis **Next.js (App Router) + TypeScript + Tailwind CSS** yang mengolah seluruh **65.795 lagu (28 kolom, 19 genre)** dari dataset **`Music_enriched_genre (3).csv`** dengan implementasi **algoritma & struktur data manual (from scratch)** di dalam `src/algorithms/` tanpa menggunakan `.sort()` maupun `.filter()` bawaan JavaScript untuk fitur utamanya.
 
