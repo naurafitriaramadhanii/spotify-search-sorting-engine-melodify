@@ -17,6 +17,7 @@ interface SongCardProps {
   isFavorite: boolean;
   onPlay: (song: Song) => void;
   onToggleFavorite: (song: Song) => void;
+  onOpenDetail: (song: Song) => void;
 }
 
 export function SongCard({
@@ -27,6 +28,7 @@ export function SongCard({
   isFavorite,
   onPlay,
   onToggleFavorite,
+  onOpenDetail,
 }: SongCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const featureInfo = AUDIO_FEATURE_META[activeFeature];
@@ -35,13 +37,14 @@ export function SongCard({
 
   return (
     <article
-      className={`group flex flex-col rounded-2xl border p-2.5 transition-all duration-200 ${
+      onClick={() => onOpenDetail(song)}
+      className={`group flex cursor-pointer flex-col rounded-2xl border p-2.5 transition-all duration-200 ${
         isCurrentTrack
-          ? "border-[#FF5C8D] bg-[#732553]/35 shadow-strawberry-glow"
-          : "border-[#85A3B2]/18 bg-[#1E3442]/75 hover:border-[#FF5C8D]/60 hover:bg-[#1E3442] hover:-translate-y-1 shadow-card"
+          ? "border-[#FF5C8D] bg-[#732553]/40 shadow-strawberry-glow"
+          : "border-[#85A3B2]/18 bg-[#1E3442]/82 hover:border-[#FF5C8D]/65 hover:bg-[#1E3442] hover:-translate-y-1 shadow-card"
       }`}
     >
-      {/* Square Rounded-2xl Album Cover (NCS layout + MP088 accent overlay) */}
+      {/* Square Rounded-2xl Album Cover */}
       <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#142030] via-[#1E3442] to-[#732553]">
         {song.img && !imgFailed ? (
           <img
@@ -60,7 +63,7 @@ export function SongCard({
         {/* Top badges */}
         <div className="pointer-events-none absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
           {song.preview ? (
-            <span className="rounded-full bg-[#142030]/80 border border-[#E9D8C8]/20 px-2 py-0.5 font-mono text-[9px] font-bold text-[#E9D8C8] backdrop-blur-md">
+            <span className="rounded-full bg-[#142030]/85 border border-[#E9D8C8]/25 px-2 py-0.5 font-mono text-[9px] font-bold text-[#E9D8C8]">
               PREVIEW
             </span>
           ) : (
@@ -68,19 +71,19 @@ export function SongCard({
           )}
 
           {isCurrentTrack && isPlaying ? (
-            <span className="flex h-5 items-end gap-[2px] rounded-full bg-[#142030]/85 px-2 py-1 backdrop-blur-md">
+            <span className="flex h-5 items-end gap-[2px] rounded-full bg-[#142030]/90 px-2 py-1">
               <span className="w-[2.5px] h-full rounded-full bg-[#FF5C8D] animate-eq-1 origin-bottom" />
               <span className="w-[2.5px] h-full rounded-full bg-[#E9D8C8] animate-eq-2 origin-bottom" />
               <span className="w-[2.5px] h-full rounded-full bg-[#FF5C8D] animate-eq-3 origin-bottom" />
             </span>
           ) : isFavorite ? (
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#142030]/80 backdrop-blur-md">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#142030]/85">
               <Heart className="h-3.5 w-3.5 fill-[#FF5C8D] text-[#FF5C8D]" />
             </span>
           ) : null}
         </div>
 
-        {/* Hover Overlay: Play (Stellar Strawberry) + Favorite + Open in Spotify */}
+        {/* Hover Overlay: Play (Stellar Strawberry) + Open in Spotify */}
         <div
           className={`absolute inset-0 flex items-center justify-center gap-2 bg-gradient-to-t from-[#142030]/92 via-[#732553]/35 to-transparent transition-opacity duration-200 ${
             isCurrentTrack
@@ -90,7 +93,10 @@ export function SongCard({
         >
           <button
             type="button"
-            onClick={() => onPlay(song)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPlay(song);
+            }}
             aria-label={
               isCurrentTrack && isPlaying
                 ? `Pause ${song.name}`
@@ -112,14 +118,14 @@ export function SongCard({
             title={`Buka "${song.name}" di Spotify`}
             aria-label={`Buka ${song.name} di Spotify`}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E9D8C8]/30 bg-[#142030]/90 text-[#E9D8C8] backdrop-blur-md transition-all hover:scale-110 hover:border-[#FF5C8D] hover:bg-[#732553] hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E9D8C8]/30 bg-[#142030]/90 text-[#E9D8C8] transition-all hover:scale-110 hover:border-[#FF5C8D] hover:bg-[#732553] hover:text-white"
           >
             <SpotifyIcon className="h-4 w-4" />
           </a>
         </div>
       </div>
 
-      {/* Track Title & Artist (Siesta Tan & Grauzone) */}
+      {/* Track Title & Artist (clicking opens Song Detail) */}
       <div className="mt-3 px-0.5">
         <h3
           title={song.name}
@@ -137,7 +143,7 @@ export function SongCard({
 
       {/* Bottom Row: Audio Feature Pill + Favorite Heart Button + Spotify Link */}
       <div className="mt-3 flex items-center justify-between gap-1.5 px-0.5">
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#732553]/65 border border-[#FF5C8D]/30 px-2 py-1 font-mono text-[10px] font-semibold text-[#E9D8C8] truncate">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#732553]/70 border border-[#FF5C8D]/30 px-2 py-1 font-mono text-[10px] font-semibold text-[#E9D8C8] truncate">
           <Sparkles className="h-2.5 w-2.5 shrink-0 text-[#FF5C8D]" />
           <span className="truncate">
             {featureValue} {featureInfo.shortLabel}
@@ -147,7 +153,10 @@ export function SongCard({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            onClick={() => onToggleFavorite(song)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(song);
+            }}
             title={isFavorite ? "Hapus dari Favorite" : "Simpan ke Favorite"}
             aria-label={
               isFavorite
@@ -157,7 +166,7 @@ export function SongCard({
             className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[10px] font-bold transition-all ${
               isFavorite
                 ? "border-[#FF5C8D] bg-[#FF5C8D] text-[#142030] shadow-strawberry-glow"
-                : "border-[#85A3B2]/30 bg-[#142030]/85 text-[#E9D8C8] hover:border-[#FF5C8D] hover:text-[#FF5C8D]"
+                : "border-[#85A3B2]/30 bg-[#142030] text-[#E9D8C8] hover:border-[#FF5C8D] hover:text-[#FF5C8D]"
             }`}
           >
             <Heart
@@ -171,9 +180,10 @@ export function SongCard({
             href={spotifyUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
             title="Buka di Spotify"
             aria-label={`Open ${song.name} on Spotify`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#85A3B2]/25 bg-[#142030]/85 text-[#85A3B2] transition-all hover:border-[#E9D8C8] hover:bg-[#732553] hover:text-[#E9D8C8]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#85A3B2]/25 bg-[#142030] text-[#85A3B2] transition-all hover:border-[#E9D8C8] hover:bg-[#732553] hover:text-[#E9D8C8]"
           >
             <SpotifyIcon className="h-3.5 w-3.5" />
           </a>

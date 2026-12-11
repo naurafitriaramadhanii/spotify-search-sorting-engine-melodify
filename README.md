@@ -8,23 +8,24 @@ Mengusung tata letak minimalis ala **NCS (ncs.io)** dipadukan dengan skema warna
 
 ## Fitur Utama
 
-1. **High-Contrast Instant Search (`Trie` + `Binary Search` vs `Linear Search`)**
-   - Kolom pencarian pill berkontras tinggi (**Siesta Tan `#E9D8C8`** dengan teks `#142030`, rasio kontras 15.12:1) dan shortcut keyboard `/`.
-   - Beralih secara live antara **Trie (Prefix Tree)**, **Lower/Upper-Bound Binary Search**, dan **Linear Search Baseline** dengan tampilan waktu eksekusi (`ms`) & rasio percepatan (*speedup*).
-   - Hasil pencarian dilengkapi tombol **Play**, **Favorite (Hati)**, dan **Buka di Spotify**.
+1. **Hero Section & High-Contrast Solid Instant Search (`Trie`)**
+   - Bagian pembuka bergaya *front-page hero* ala NCS dengan judul sambutan, CTA cepat (*Explore Tracks* & *Auto Graph Playlist*), spotlight track, serta ringkasan statistik (`65,000+ Tracks • 13,000+ Artists • O(log n) Search • O(V+E) Graph`).
+   - Logo kiri atas menggunakan font **Retro Display Serif / Groovy Vintage Serif (`Fraunces`)**.
+   - Kolom pencarian pill berkontras tinggi (**Siesta Tan `#E9D8C8`** dengan teks `#142030`) dan dropdown hasil pencarian berlatar **solid** (`#142030`, `z-index` tinggi) tanpa tembus elemen di belakangnya.
 
-2. **Manual Audio Feature Sorting (`Merge Sort` & `3-Way Quick Sort`)**
-   - Mengurutkan 24.000+ lagu berdasarkan 8 fitur audio riil Spotify (`Danceability`, `Energy`, `Valence`, `Loudness`, `Acousticness`, `Speechiness`, `Instrumentalness`, `Liveness`) secara **High → Low (Desc)** maupun **Low → High (Asc)**.
-   - Menampilkan metrik real-time jumlah perbandingan (*comparisons*) dan durasi sorting (`ms`).
+2. **Tampilan Detail Lagu Interaktif**
+   - Mengklik lagu dari kartu beranda, hasil pencarian, playlist rekomendasi, favorit, atau sticky player akan membuka halaman detail lagu dengan breadcrumb, cover artwork besar, tombol aksi (Play/Pause, Buka di Spotify, Copy Credit, Favorite), **waveform preview interaktif**, panel **LISTEN ON** (Spotify Web, Spotify App, Apple Music, YouTube, TikTok), rincian 8 fitur audio Spotify, dan blok **Credit** siap salin.
 
-3. **Rekomendasi Playlist Otomatis ala Spotify (Weighted Graph Engine)**
+3. **Manual Audio Feature Sorting (`Merge Sort`)**
+   - Mengurutkan 24.000+ lagu berdasarkan 8 fitur audio riil Spotify (`Danceability`, `Energy`, `Valence`, `Loudness`, `Acousticness`, `Speechiness`, `Instrumentalness`, `Liveness`) secara **High → Low** maupun **Low → High** menggunakan **Merge Sort** manual secara default.
+
+4. **Rekomendasi Playlist Otomatis ala Spotify (Weighted Graph Engine)**
    - Bagian **"Made For You — Rekomendasi Playlist Untukmu"** langsung di halaman Beranda (**Discover**) menyajikan 4 mix otomatis (*High Energy Pulse*, *Feel-Good Dance Mix*, *Midnight Acoustic Chill*, *After Hours Mood*) dengan sampul mozaik 2×2 ala Spotify.
    - Setiap playlist dirangkai otomatis oleh algoritma **Weighted Similarity Graph (Adjacency List)** menggunakan **Dijkstra (Min-Heap)** dan **BFS (FIFO Queue)** berdasarkan jarak **Euclidean / Cosine** dari vektor 5D `[danceability, energy, valence, acousticness, loudness_norm]`.
-   - Mendukung tombol **Acak Rekomendasi** serta **Mix dari Favoritmu** yang otomatis membangun *Song Radio* dari lagu favorit Anda.
 
-4. **Fitur Favorite & Integrasi Langsung Spotify (`spotify_id`)**
-   - Setiap kartu lagu di beranda memiliki tombol **Favorite (ikon hati)** yang tersimpan persisten di browser (`localStorage`), plus halaman khusus **Favorites** di navigasi utama.
-   - Setiap lagu, hasil pencarian, baris playlist, dan Sticky Bottom Player terhubung langsung ke **Spotify Web (`https://open.spotify.com/track/<spotify_id>`)** serta *deep-link* **Aplikasi Spotify (`spotify:track:<spotify_id>`)**.
+5. **Fitur Favorite & Integrasi Langsung Spotify (`spotify_id`)**
+   - Setiap kartu lagu memiliki tombol **Favorite (ikon hati)** yang tersimpan persisten (`localStorage`), plus halaman khusus **Favorites** di navigasi utama.
+   - Setiap lagu terhubung langsung ke **Spotify Web (`https://open.spotify.com/track/<spotify_id>`)** serta *deep-link* **Aplikasi Spotify (`spotify:track:<spotify_id>`)**.
 
 ---
 
@@ -44,10 +45,12 @@ Mengusung tata letak minimalis ala **NCS (ncs.io)** dipadukan dengan skema warna
 │   │   └── index.ts                          # Barrel exports & benchmark runner
 │   ├── app/                                  # Next.js App Router (layout, globals, page)
 │   ├── components/
-│   │   ├── MelodifyApp.tsx                   # Orchestrator utama (Discover & Favorites)
-│   │   ├── Navbar.tsx                        # Navigasi Discover & Favorites + Search Bar Kontras
-│   │   ├── SortPillBar.tsx                   # Sort Pills fitur audio + Merge/Quick toggle
+│   │   ├── MelodifyApp.tsx                   # Orchestrator utama (Discover, Favorites, Detail)
+│   │   ├── Navbar.tsx                        # Logo Retro Serif + Discover/Favorites + Solid Search
+│   │   ├── HeroSection.tsx                   # Front-page Hero ala NCS + statistik dataset
+│   │   ├── SortPillBar.tsx                   # Sort Pills fitur audio (default Merge Sort)
 │   │   ├── SongCard.tsx                      # Kartu lagu + tombol Favorite & Spotify
+│   │   ├── SongDetailView.tsx                # Halaman detail lagu + waveform + LISTEN ON + Credit
 │   │   ├── RecommendedPlaylistsSection.tsx   # Rekomendasi Playlist ala Spotify berbasis Graph
 │   │   ├── FavoritesView.tsx                 # Halaman khusus daftar lagu favorit
 │   │   ├── PlaylistQueueDrawer.tsx           # Drawer antrean playlist dari Sticky Player

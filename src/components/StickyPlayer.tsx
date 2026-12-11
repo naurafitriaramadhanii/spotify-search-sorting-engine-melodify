@@ -34,6 +34,7 @@ interface StickyPlayerProps {
   onVolumeChange: (vol: number) => void;
   onToggleMute: () => void;
   onOpenQueueDrawer: () => void;
+  onOpenCurrentDetail: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -61,6 +62,7 @@ export function StickyPlayer({
   onVolumeChange,
   onToggleMute,
   onOpenQueueDrawer,
+  onOpenCurrentDetail,
 }: StickyPlayerProps) {
   const progressPct =
     duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
@@ -68,43 +70,51 @@ export function StickyPlayer({
   return (
     <footer className="fixed bottom-0 inset-x-0 z-40 border-t border-[#85A3B2]/20 bg-[#142030]/94 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-        {/* Left: Track Info + Favorite & Spotify Direct Link */}
+        {/* Left: Track Info (clickable to open Song Detail) + Favorite & Spotify Direct Link */}
         <div className="flex min-w-0 w-[38%] sm:w-[30%] items-center gap-3">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#85A3B2]/25 bg-[#1E3442]">
-            {currentSong?.img ? (
-              <img
-                src={currentSong.img}
-                alt={currentSong.name}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <Music2 className="h-5 w-5 text-[#85A3B2]/60" />
-              </div>
-            )}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs sm:text-sm font-bold text-[#E9D8C8]">
-              {currentSong ? currentSong.name : "Pilih lagu untuk diputar"}
-            </p>
-            <div className="flex items-center gap-1.5">
-              <p className="truncate text-[11px] text-[#85A3B2]">
-                {currentSong ? currentSong.artist : "Melodify Audio Preview"}
-              </p>
-              {currentSong && sourceMode !== "idle" && (
-                <span
-                  className={`hidden xl:inline-flex shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                    sourceMode === "spotify_mp3"
-                      ? "bg-[#732553] text-[#E9D8C8]"
-                      : "bg-[#1E3442] text-[#85A3B2]"
-                  }`}
-                >
-                  {sourceMode === "spotify_mp3" ? "Spotify 30s" : "Vibe Synth"}
-                </span>
+          <button
+            type="button"
+            disabled={!currentSong}
+            onClick={onOpenCurrentDetail}
+            title={currentSong ? `Lihat detail ${currentSong.name}` : undefined}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none disabled:cursor-default group"
+          >
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#85A3B2]/25 bg-[#1E3442]">
+              {currentSong?.img ? (
+                <img
+                  src={currentSong.img}
+                  alt={currentSong.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center">
+                  <Music2 className="h-5 w-5 text-[#85A3B2]/60" />
+                </div>
               )}
             </div>
-          </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs sm:text-sm font-bold text-[#E9D8C8] group-hover:text-[#FF5C8D] transition-colors">
+                {currentSong ? currentSong.name : "Pilih lagu untuk diputar"}
+              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-[11px] text-[#85A3B2]">
+                  {currentSong ? currentSong.artist : "Melodify Audio Preview"}
+                </p>
+                {currentSong && sourceMode !== "idle" && (
+                  <span
+                    className={`hidden xl:inline-flex shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                      sourceMode === "spotify_mp3"
+                        ? "bg-[#732553] text-[#E9D8C8]"
+                        : "bg-[#1E3442] text-[#85A3B2]"
+                    }`}
+                  >
+                    {sourceMode === "spotify_mp3" ? "Spotify 30s" : "Vibe Synth"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </button>
 
           {currentSong && (
             <div className="hidden sm:flex items-center gap-1">

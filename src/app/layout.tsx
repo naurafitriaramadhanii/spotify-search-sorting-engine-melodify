@@ -4,14 +4,13 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Melodify — Spotify Music Explorer & Smart Playlist Engine",
   description:
-    "Explore 65,000+ Spotify tracks with instant Trie/Binary Search, Merge/Quick Sort, Favorites, Spotify integration, and automatic Graph-powered playlists.",
+    "Explore 65,000+ Spotify tracks with instant Trie Search, Merge Sort, Favorites, Spotify integration, and automatic Graph-powered playlists.",
   keywords: [
     "Spotify",
     "Music Explorer",
     "Smart Playlist",
     "Trie Search",
     "Merge Sort",
-    "Quick Sort",
     "Graph Recommendation",
     "Next.js",
   ],
@@ -32,7 +31,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,WONK,wght@0,9..144,100,1,700..900;1,9..144,100,1,700..900&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>

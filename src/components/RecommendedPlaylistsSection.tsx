@@ -29,6 +29,7 @@ interface RecommendedPlaylistsSectionProps {
   onToggleFavorite: (song: Song) => void;
   onSelectPlaylist: (id: string) => void;
   onPlayPlaylist: (song: Song, queue: Song[]) => void;
+  onOpenSongDetail: (song: Song) => void;
   onShuffleMixes: () => void;
   onBuildFromFavorite: (seed: Song) => void;
 }
@@ -109,6 +110,7 @@ export function RecommendedPlaylistsSection({
   onToggleFavorite,
   onSelectPlaylist,
   onPlayPlaylist,
+  onOpenSongDetail,
   onShuffleMixes,
   onBuildFromFavorite,
 }: RecommendedPlaylistsSectionProps) {
@@ -335,19 +337,21 @@ export function RecommendedPlaylistsSection({
               return (
                 <div
                   key={song.idx}
-                  className={`group grid grid-cols-12 items-center gap-2 rounded-2xl px-2.5 py-2.5 transition-colors sm:px-3 ${
+                  onClick={() => onOpenSongDetail(song)}
+                  className={`group grid cursor-pointer grid-cols-12 items-center gap-2 rounded-2xl px-2.5 py-2.5 transition-colors sm:px-3 ${
                     isNowPlaying
                       ? "bg-[#732553]/45"
-                      : "hover:bg-[#142030]/55"
+                      : "hover:bg-[#142030]/60"
                   }`}
                 >
                   {/* Step / Play Button */}
                   <div className="col-span-2 sm:col-span-1 flex items-center">
                     <button
                       type="button"
-                      onClick={() =>
-                        onPlayPlaylist(song, activePlaylist.graph.playlist)
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPlayPlaylist(song, activePlaylist.graph.playlist);
+                      }}
                       aria-label={`Play ${song.name}`}
                       className={`flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs font-bold transition-all ${
                         isNowPlaying
@@ -412,7 +416,10 @@ export function RecommendedPlaylistsSection({
                   <div className="col-span-3 flex items-center justify-end gap-1.5">
                     <button
                       type="button"
-                      onClick={() => onToggleFavorite(song)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite(song);
+                      }}
                       title={fav ? "Hapus dari Favorit" : "Simpan ke Favorit"}
                       aria-label={
                         fav
@@ -436,6 +443,7 @@ export function RecommendedPlaylistsSection({
                       href={getSpotifyTrackUrl(song)}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
                       title={`Buka "${song.name}" di Spotify`}
                       className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#85A3B2]/25 bg-[#142030]/85 px-2.5 text-[11px] font-bold text-[#E9D8C8] transition-all hover:border-[#FF5C8D] hover:bg-[#732553] hover:text-white"
                     >

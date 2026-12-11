@@ -29,6 +29,7 @@ const config: Config = {
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', "Inter", "system-ui", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+        retro: ['"Fraunces"', "Georgia", "serif"],
       },
       boxShadow: {
         "strawberry-glow": "0 0 28px -6px rgba(255, 92, 141, 0.55)",

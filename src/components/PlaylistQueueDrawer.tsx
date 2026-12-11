@@ -15,6 +15,7 @@ interface PlaylistQueueDrawerProps {
   isFavorite: (song: Song) => boolean;
   onToggleFavorite: (song: Song) => void;
   onPlaySong: (song: Song, queue: Song[]) => void;
+  onOpenDetail: (song: Song) => void;
 }
 
 export function PlaylistQueueDrawer({
@@ -27,6 +28,7 @@ export function PlaylistQueueDrawer({
   isFavorite,
   onToggleFavorite,
   onPlaySong,
+  onOpenDetail,
 }: PlaylistQueueDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -96,7 +98,11 @@ export function PlaylistQueueDrawer({
             return (
               <div
                 key={`${song.spotify_id}-${idx}`}
-                className={`flex items-center gap-3 rounded-2xl border p-2.5 transition-all ${
+                onClick={() => {
+                  onOpenDetail(song);
+                  onClose();
+                }}
+                className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-2.5 transition-all ${
                   isNow
                     ? "border-[#FF5C8D] bg-[#732553]/45"
                     : "border-[#85A3B2]/12 bg-[#142030]/65 hover:border-[#FF5C8D]/40"
@@ -104,7 +110,10 @@ export function PlaylistQueueDrawer({
               >
                 <button
                   type="button"
-                  onClick={() => onPlaySong(song, displaySongs)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPlaySong(song, displaySongs);
+                  }}
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ${
                     isNow
                       ? "bg-[#FF5C8D] text-[#142030]"
@@ -140,7 +149,10 @@ export function PlaylistQueueDrawer({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => onToggleFavorite(song)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(song);
+                    }}
                     className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
                       fav
                         ? "border-[#FF5C8D] bg-[#FF5C8D] text-[#142030]"
@@ -156,6 +168,7 @@ export function PlaylistQueueDrawer({
                     href={getSpotifyTrackUrl(song)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
                     title="Buka di Spotify"
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-[#85A3B2]/25 bg-[#1E3442] text-[#E9D8C8] hover:border-[#FF5C8D] hover:bg-[#732553]"
                   >

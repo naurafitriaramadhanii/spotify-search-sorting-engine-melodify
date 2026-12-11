@@ -18,6 +18,7 @@ interface FavoritesViewProps {
   isPlaying: boolean;
   onPlaySong: (song: Song, queue: Song[]) => void;
   onToggleFavorite: (song: Song) => void;
+  onOpenDetail: (song: Song) => void;
   onClearFavorites: () => void;
   onGoDiscover: () => void;
   onBuildMixFromFavorite: (seed: Song) => void;
@@ -30,6 +31,7 @@ export function FavoritesView({
   isPlaying,
   onPlaySong,
   onToggleFavorite,
+  onOpenDetail,
   onClearFavorites,
   onGoDiscover,
   onBuildMixFromFavorite,
@@ -131,6 +133,7 @@ export function FavoritesView({
               isFavorite={true}
               onPlay={(clicked) => onPlaySong(clicked, favorites)}
               onToggleFavorite={onToggleFavorite}
+              onOpenDetail={onOpenDetail}
             />
           ))}
         </div>

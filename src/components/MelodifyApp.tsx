@@ -5,16 +5,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useFavorites } from "@/hooks/useFavorites";
 import { PAGE_SIZE, useMusicEngine } from "@/hooks/useMusicEngine";
-import type {
-  AudioFeatureKey,
-  Song,
-  SortAlgorithmType,
-} from "@/types/music";
+import type { AudioFeatureKey, Song } from "@/types/music";
 import { FavoritesView } from "./FavoritesView";
+import { HeroSection } from "./HeroSection";
 import { Navbar, type ActiveTab } from "./Navbar";
 import { PlaylistQueueDrawer } from "./PlaylistQueueDrawer";
 import { RecommendedPlaylistsSection } from "./RecommendedPlaylistsSection";
 import { SongCard } from "./SongCard";
+import { SongDetailView } from "./SongDetailView";
 import { SortPillBar } from "./SortPillBar";
 import { StickyPlayer } from "./StickyPlayer";
 
@@ -24,9 +22,21 @@ export function MelodifyApp() {
   const favs = useFavorites();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("discover");
+  const [selectedSong, setSelectedSong] = useState<Song | null>(null);
   const [queueDrawerOpen, setQueueDrawerOpen] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(engine.totalItems / PAGE_SIZE));
+
+  const handleTabChange = useCallback((tab: ActiveTab) => {
+    setSelectedSong(null);
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const handleOpenSongDetail = useCallback((song: Song) => {
+    setSelectedSong(song);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const handlePlayFromGrid = useCallback(
     (song: Song) => {
@@ -39,22 +49,27 @@ export function MelodifyApp() {
     [player, engine.songs]
   );
 
+  const handlePlaySingleOrToggle = useCallback(
+    (song: Song) => {
+      if (player.currentSong?.spotify_id === song.spotify_id) {
+        player.togglePlayPause();
+      } else {
+        player.playSong(song);
+      }
+    },
+    [player]
+  );
+
   const handleFeatureChange = useCallback(
     (feature: AudioFeatureKey) => {
       if (feature === engine.sortFeature) {
         engine.applySort({
           direction: engine.sortDirection === "desc" ? "asc" : "desc",
+          algorithm: "merge",
         });
       } else {
-        engine.applySort({ feature, direction: "desc" });
+        engine.applySort({ feature, direction: "desc", algorithm: "merge" });
       }
-    },
-    [engine]
-  );
-
-  const handleAlgorithmChange = useCallback(
-    (algo: SortAlgorithmType) => {
-      engine.applySort({ algorithm: algo });
     },
     [engine]
   );
@@ -62,48 +77,57 @@ export function MelodifyApp() {
   const handleToggleDirection = useCallback(() => {
     engine.applySort({
       direction: engine.sortDirection === "desc" ? "asc" : "desc",
+      algorithm: "merge",
     });
   }, [engine]);
 
   const handleToggleOnlyPreview = useCallback(() => {
-    engine.applySort({ onlyWithPreview: !engine.onlyWithPreview });
+    engine.applySort({
+      onlyWithPreview: !engine.onlyWithPreview,
+      algorithm: "merge",
+    });
   }, [engine]);
 
-  const handleBuildMixFromFavorite = useCallback(
+  const handleBuildPlaylistFromSong = useCallback(
     (seed: Song) => {
       engine.buildPersonalizedPlaylist(seed, {
         playlistId: "mix-favorites-radio",
         title: `${seed.name} Radio`,
-        badge: "FAVORITE MIX",
+        badge: "AUTO GRAPH MIX",
         playlistLength: 10,
         algorithm: "dijkstra",
         metric: "euclidean",
       });
+      setSelectedSong(null);
       setActiveTab("discover");
       setTimeout(() => {
         const el = document.getElementById("recommended-playlists");
         el?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 80);
+      }, 100);
     },
     [engine]
   );
 
+  const scrollToSection = useCallback((sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
   return (
     <div className="relative min-h-screen pb-28">
-      {/* Top Navbar (Discover & Favorites + High-Contrast Siesta Tan Search Bar) */}
+      {/* Top Navbar: Groovy Retro Display Serif Logo + Discover & Favorites + Solid Search Bar */}
       <Navbar
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         searchQuery={engine.searchQuery}
-        searchAlgorithm={engine.searchAlgorithm}
         searchResult={engine.searchResult}
         isSearching={engine.isSearching}
-        onSearchChange={engine.runSearch}
-        onPlaySong={(song) => player.playSong(song)}
+        onSearchChange={(q) => engine.runSearch(q, "trie")}
+        onPlaySong={handlePlaySingleOrToggle}
+        onOpenSongDetail={handleOpenSongDetail}
         isFavorite={favs.isFavorite}
         onToggleFavorite={favs.toggleFavorite}
         favoriteCount={favs.favoriteCount}
-        trieNodeCount={engine.trieNodeCount}
       />
 
       {/* Main Content Container */}
@@ -114,14 +138,41 @@ export function MelodifyApp() {
           </div>
         )}
 
-        {/* TAB 1: DISCOVER BERANDA (Sort Pills + Song Grid + Spotify-style Auto Graph Playlists) */}
-        {activeTab === "discover" && (
-          <div className="space-y-10">
+        {/* SONG DETAIL VIEW (When any track is clicked) */}
+        {selectedSong ? (
+          <SongDetailView
+            song={selectedSong}
+            isCurrentTrack={
+              player.currentSong?.spotify_id === selectedSong.spotify_id
+            }
+            isPlaying={player.isPlaying}
+            currentTime={player.currentTime}
+            duration={player.duration}
+            isFavorite={favs.isFavorite(selectedSong)}
+            onBack={() => setSelectedSong(null)}
+            onPlayToggle={handlePlaySingleOrToggle}
+            onSeek={player.seekTo}
+            onToggleFavorite={favs.toggleFavorite}
+            onBuildPlaylistFromSong={handleBuildPlaylistFromSong}
+          />
+        ) : activeTab === "discover" ? (
+          /* TAB 1: DISCOVER BERANDA (Hero -> Discover Music + Sort Pills -> Auto Graph Playlists) */
+          <div className="space-y-12">
+            {/* Front-Page Hero Section inspired by ncs.io */}
+            <HeroSection
+              featuredSongs={engine.songs}
+              featuredPlaylist={engine.activePlaylist}
+              onExploreTracks={() => scrollToSection("discover-section")}
+              onExplorePlaylists={() => scrollToSection("recommended-playlists")}
+              onPlaySong={handlePlayFromGrid}
+              onOpenSongDetail={handleOpenSongDetail}
+            />
+
+            {/* Discover Music + Single Default Merge Sort Pill Bar + Song Grid */}
             <div className="space-y-6">
               <SortPillBar
                 activeFeature={engine.sortFeature}
                 direction={engine.sortDirection}
-                algorithm={engine.sortAlgorithm}
                 onlyWithPreview={engine.onlyWithPreview}
                 isSorting={engine.isSorting}
                 metrics={engine.sortMetrics}
@@ -129,11 +180,9 @@ export function MelodifyApp() {
                 totalItems={engine.totalItems}
                 onChangeFeature={handleFeatureChange}
                 onToggleDirection={handleToggleDirection}
-                onChangeAlgorithm={handleAlgorithmChange}
                 onToggleOnlyPreview={handleToggleOnlyPreview}
               />
 
-              {/* Responsive 5-6 Column Song Card Grid */}
               {!engine.isReady ? (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 font-mono text-xs text-[#E9D8C8]">
@@ -144,7 +193,7 @@ export function MelodifyApp() {
                     {Array.from({ length: 18 }).map((_, i) => (
                       <div
                         key={i}
-                        className="animate-pulse rounded-2xl border border-[#85A3B2]/12 bg-[#1E3442]/70 p-2.5"
+                        className="animate-pulse rounded-2xl border border-[#85A3B2]/12 bg-[#1E3442]/75 p-2.5"
                       >
                         <div className="aspect-square w-full rounded-2xl bg-[#142030]" />
                         <div className="mt-3 h-3.5 w-3/4 rounded-full bg-[#E9D8C8]/15" />
@@ -172,12 +221,13 @@ export function MelodifyApp() {
                         isFavorite={favs.isFavorite(song)}
                         onPlay={handlePlayFromGrid}
                         onToggleFavorite={favs.toggleFavorite}
+                        onOpenDetail={handleOpenSongDetail}
                       />
                     ))}
                   </div>
 
                   {/* Pagination Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#85A3B2]/20 bg-[#1E3442]/75 px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#85A3B2]/20 bg-[#1E3442]/80 px-4 py-3 text-xs">
                     <span className="font-mono text-[#85A3B2]">
                       Halaman{" "}
                       <strong className="text-[#E9D8C8]">{engine.page}</strong>{" "}
@@ -196,7 +246,7 @@ export function MelodifyApp() {
                         disabled={engine.page <= 1}
                         onClick={() => {
                           engine.goToPage(engine.page - 1);
-                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          scrollToSection("discover-section");
                         }}
                         className="inline-flex items-center gap-1 rounded-full border border-[#85A3B2]/25 bg-[#142030] px-3.5 py-1.5 font-bold text-[#E9D8C8] transition-colors hover:border-[#FF5C8D] hover:bg-[#732553] disabled:opacity-40"
                       >
@@ -209,7 +259,7 @@ export function MelodifyApp() {
                         disabled={engine.page >= totalPages}
                         onClick={() => {
                           engine.goToPage(engine.page + 1);
-                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          scrollToSection("discover-section");
                         }}
                         className="inline-flex items-center gap-1 rounded-full bg-[#FF5C8D] px-3.5 py-1.5 font-extrabold text-[#142030] shadow-strawberry-glow transition-transform hover:scale-[1.03] disabled:opacity-40"
                       >
@@ -235,15 +285,14 @@ export function MelodifyApp() {
                 onToggleFavorite={favs.toggleFavorite}
                 onSelectPlaylist={engine.selectPlaylist}
                 onPlayPlaylist={player.playSong}
+                onOpenSongDetail={handleOpenSongDetail}
                 onShuffleMixes={() => engine.shuffleRecommendedPlaylists(10)}
-                onBuildFromFavorite={handleBuildMixFromFavorite}
+                onBuildFromFavorite={handleBuildPlaylistFromSong}
               />
             )}
           </div>
-        )}
-
-        {/* TAB 2: FAVORITES PAGE */}
-        {activeTab === "favorites" && (
+        ) : (
+          /* TAB 2: FAVORITES PAGE */
           <FavoritesView
             favorites={favs.favorites}
             activeFeature={engine.sortFeature}
@@ -251,9 +300,10 @@ export function MelodifyApp() {
             isPlaying={player.isPlaying}
             onPlaySong={player.playSong}
             onToggleFavorite={favs.toggleFavorite}
+            onOpenDetail={handleOpenSongDetail}
             onClearFavorites={favs.clearFavorites}
-            onGoDiscover={() => setActiveTab("discover")}
-            onBuildMixFromFavorite={handleBuildMixFromFavorite}
+            onGoDiscover={() => handleTabChange("discover")}
+            onBuildMixFromFavorite={handleBuildPlaylistFromSong}
           />
         )}
       </main>
@@ -269,6 +319,7 @@ export function MelodifyApp() {
         isFavorite={favs.isFavorite}
         onToggleFavorite={favs.toggleFavorite}
         onPlaySong={player.playSong}
+        onOpenDetail={handleOpenSongDetail}
       />
 
       {/* Sticky Bottom Glassmorphic Audio Player */}
@@ -298,6 +349,9 @@ export function MelodifyApp() {
         onVolumeChange={player.setVolume}
         onToggleMute={player.toggleMute}
         onOpenQueueDrawer={() => setQueueDrawerOpen(true)}
+        onOpenCurrentDetail={() => {
+          if (player.currentSong) handleOpenSongDetail(player.currentSong);
+        }}
       />
     </div>
   );
