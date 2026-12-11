@@ -314,7 +314,7 @@ export function useMusicEngine() {
       }));
     };
 
-    const dataUrl = `${window.location.origin}/data/tracks.genre.json?v=65795`;
+    const dataUrl = `${window.location.origin}/data/tracks.genre.json?v=20261211b`;
     const id = ++reqIdRef.current;
     worker.postMessage({
       id,

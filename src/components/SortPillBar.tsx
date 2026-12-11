@@ -49,7 +49,8 @@ const DECADE_PRESETS: Array<{
   { value: "range:2000-2009", label: "2000 – 2009", min: 2000, max: 2009 },
   { value: "range:1990-1999", label: "1990 – 1999", min: 1990, max: 1999 },
   { value: "range:1980-1989", label: "1980 – 1989", min: 1980, max: 1989 },
-  { value: "range:1958-1979", label: "1958 – 1979", min: 1958, max: 1979 },
+  { value: "range:1970-1979", label: "1970 – 1979", min: 1970, max: 1979 },
+  { value: "range:1923-1969", label: "1923 – 1969", min: 1923, max: 1969 },
 ];
 
 export function SortPillBar({
@@ -199,7 +200,7 @@ export function SortPillBar({
               className="bg-transparent text-xs font-bold text-[#EBE0C2] focus:outline-none cursor-pointer"
             >
               <option value="all" className="bg-[#220C12] text-[#EBE0C2]">
-                Semua Tahun ({meta?.minYear ?? 1958}–{meta?.maxYear ?? 2021})
+                Semua Tahun ({meta?.minYear ?? 1923}–{meta?.maxYear ?? 2021})
               </option>
               <optgroup label="Rentang Tahun" className="bg-[#220C12]">
                 {DECADE_PRESETS.map((p) => (
