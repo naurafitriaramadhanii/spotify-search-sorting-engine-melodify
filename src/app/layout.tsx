@@ -31,11 +31,11 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,WONK,wght@0,9..144,100,1,700..900;1,9..144,100,1,700..900&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#142030] text-[#E9D8C8] font-sans antialiased selection:bg-[#FF5C8D] selection:text-[#142030] overflow-x-hidden">
+      <body className="min-h-screen bg-[#000000] text-[#EBE0C2] font-sans antialiased selection:bg-[#EBE0C2] selection:text-[#000000] overflow-x-hidden">
         {children}
       </body>
     </html>

@@ -2,16 +2,16 @@
 
 Aplikasi web **Music Explorer & Smart Playlist Generator** modern berbasis **Next.js (App Router) + TypeScript + Tailwind CSS** yang mengolah dataset Spotify **`Music.csv` (65.795 lagu)** dengan implementasi **algoritma & struktur data manual (from scratch)** tanpa bergantung pada `.sort()` maupun `.filter()` bawaan JavaScript untuk fitur utamanya.
 
-Mengusung tata letak minimalis ala **NCS (ncs.io)** dipadukan dengan skema warna editorial **MP088** (**Hēi Sè Black** `#142030`, **Blue Whale** `#1E3442`, **Pico Eggplant** `#732553`, **Stellar Strawberry** `#FF5C8D`, **Siesta Tan** `#E9D8C8`, dan **Grauzone** `#85A3B2`), lengkap dengan fitur **Favorites**, **Rekomendasi Playlist Otomatis ala Spotify berbasis Graph**, dan **Integrasi langsung ke Spotify (`spotify_id`)**.
+Mengusung tampilan modern bergaya **Spotify Web** dengan kartu lagu *borderless pop-up* yang bersih dan skema warna **solid tanpa gradasi** (**Corset** `#000000`, **Damask** `#220C12`, **Rose** `#430102`, dan **Rosary** `#EBE0C2`), logo piringan **Vinyl** dengan tipografi **Montserrat**, fitur **Favorites**, **Rekomendasi Playlist Otomatis ala Spotify berbasis Graph**, dan **Integrasi langsung ke Spotify (`spotify_id`)**.
 
 ---
 
 ## Fitur Utama
 
-1. **Hero Section & High-Contrast Solid Instant Search (`Trie`)**
-   - Bagian pembuka bergaya *front-page hero* ala NCS dengan judul sambutan, CTA cepat (*Explore Tracks* & *Auto Graph Playlist*), spotlight track, serta ringkasan statistik (`65,000+ Tracks • 13,000+ Artists • O(log n) Search • O(V+E) Graph`).
-   - Logo kiri atas menggunakan font **Retro Display Serif / Groovy Vintage Serif (`Fraunces`)**.
-   - Kolom pencarian pill berkontras tinggi (**Siesta Tan `#E9D8C8`** dengan teks `#142030`) dan dropdown hasil pencarian berlatar **solid** (`#142030`, `z-index` tinggi) tanpa tembus elemen di belakangnya.
+1. **Hero Section, Logo Vinyl + Montserrat & Solid Instant Search (`Trie`)**
+   - Bagian pembuka bergaya *front-page hero* dengan judul sambutan, CTA cepat (*Explore Tracks* & *Auto Graph Playlist*), spotlight track, serta ringkasan statistik (`65,000+ Tracks • 13,000+ Artists • O(log n) Search • O(V+E) Graph`).
+   - Logo kiri atas menggunakan ikon foto piringan **Vinyl** (`public/images/vinyl-logo.png`) dengan judul **Melodify** berfont **Montserrat**.
+   - Kolom pencarian pill berkontras tinggi (**Rosary `#EBE0C2`** dengan teks `#000000`) dan dropdown hasil pencarian berlatar **solid** (`#220C12`, `z-index` tinggi) tanpa tembus elemen di belakangnya.
 
 2. **Tampilan Detail Lagu Interaktif**
    - Mengklik lagu dari kartu beranda, hasil pencarian, playlist rekomendasi, favorit, atau sticky player akan membuka halaman detail lagu dengan breadcrumb, cover artwork besar, tombol aksi (Play/Pause, Buka di Spotify, Copy Credit, Favorite), **waveform preview interaktif**, panel **LISTEN ON** (Spotify Web, Spotify App, Apple Music, YouTube, TikTok), rincian 8 fitur audio Spotify, dan blok **Credit** siap salin.

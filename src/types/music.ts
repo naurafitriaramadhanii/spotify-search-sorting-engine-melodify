@@ -205,7 +205,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#FF5C8D",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
   energy: {
@@ -215,7 +215,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#FF5C8D",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
   valence: {
@@ -225,7 +225,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#E9D8C8",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
   loudness: {
@@ -235,7 +235,7 @@ export const AUDIO_FEATURE_META: Record<
     min: -60,
     max: 0,
     unit: " dB",
-    accentColor: "#732553",
+    accentColor: "#430102",
     formatValue: (v) => `${v.toFixed(1)} dB`,
   },
   acousticness: {
@@ -245,7 +245,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#E9D8C8",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
   speechiness: {
@@ -255,7 +255,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#85A3B2",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
   instrumentalness: {
@@ -265,7 +265,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#85A3B2",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
   liveness: {
@@ -275,7 +275,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#FF5C8D",
+    accentColor: "#EBE0C2",
     formatValue: (v) => v.toFixed(2),
   },
 };

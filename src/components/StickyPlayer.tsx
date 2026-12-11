@@ -65,12 +65,14 @@ export function StickyPlayer({
   onOpenCurrentDetail,
 }: StickyPlayerProps) {
   const progressPct =
-    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+    duration > 0
+      ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
+      : 0;
 
   return (
-    <footer className="fixed bottom-0 inset-x-0 z-40 border-t border-[#85A3B2]/20 bg-[#142030]/94 backdrop-blur-xl">
+    <footer className="fixed bottom-0 inset-x-0 z-40 bg-[#220C12] shadow-[0_-10px_34px_rgba(0,0,0,0.9)]">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-        {/* Left: Track Info (clickable to open Song Detail) + Favorite & Spotify Direct Link */}
+        {/* Left: Track Info + Favorite & Spotify Link */}
         <div className="flex min-w-0 w-[38%] sm:w-[30%] items-center gap-3">
           <button
             type="button"
@@ -79,7 +81,7 @@ export function StickyPlayer({
             title={currentSong ? `Lihat detail ${currentSong.name}` : undefined}
             className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none disabled:cursor-default group"
           >
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#85A3B2]/25 bg-[#1E3442]">
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#000000]">
               {currentSong?.img ? (
                 <img
                   src={currentSong.img}
@@ -88,27 +90,21 @@ export function StickyPlayer({
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
-                  <Music2 className="h-5 w-5 text-[#85A3B2]/60" />
+                  <Music2 className="h-5 w-5 text-[#EBE0C2]/40" />
                 </div>
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs sm:text-sm font-bold text-[#E9D8C8] group-hover:text-[#FF5C8D] transition-colors">
+              <p className="truncate text-xs sm:text-sm font-bold text-[#EBE0C2] group-hover:underline">
                 {currentSong ? currentSong.name : "Pilih lagu untuk diputar"}
               </p>
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-[11px] text-[#85A3B2]">
+                <p className="truncate text-[11px] text-[#EBE0C2]/65">
                   {currentSong ? currentSong.artist : "Melodify Audio Preview"}
                 </p>
                 {currentSong && sourceMode !== "idle" && (
-                  <span
-                    className={`hidden xl:inline-flex shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                      sourceMode === "spotify_mp3"
-                        ? "bg-[#732553] text-[#E9D8C8]"
-                        : "bg-[#1E3442] text-[#85A3B2]"
-                    }`}
-                  >
+                  <span className="hidden xl:inline-flex shrink-0 rounded-full bg-[#430102] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#EBE0C2]">
                     {sourceMode === "spotify_mp3" ? "Spotify 30s" : "Vibe Synth"}
                   </span>
                 )}
@@ -117,22 +113,22 @@ export function StickyPlayer({
           </button>
 
           {currentSong && (
-            <div className="hidden sm:flex items-center gap-1">
+            <div className="hidden sm:flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={onToggleFavoriteCurrent}
                 title={
                   isCurrentFavorite ? "Hapus dari Favorit" : "Simpan ke Favorit"
                 }
-                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
                   isCurrentFavorite
-                    ? "border-[#FF5C8D] bg-[#FF5C8D] text-[#142030]"
-                    : "border-[#85A3B2]/25 bg-[#1E3442] text-[#85A3B2] hover:border-[#FF5C8D] hover:text-[#FF5C8D]"
+                    ? "bg-[#EBE0C2] text-[#430102]"
+                    : "bg-[#000000]/60 text-[#EBE0C2]/75 hover:bg-[#430102] hover:text-[#EBE0C2]"
                 }`}
               >
                 <Heart
                   className={`h-3.5 w-3.5 ${
-                    isCurrentFavorite ? "fill-[#142030]" : ""
+                    isCurrentFavorite ? "fill-[#430102]" : ""
                   }`}
                 />
               </button>
@@ -142,7 +138,7 @@ export function StickyPlayer({
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Buka lagu ini di Spotify"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#85A3B2]/25 bg-[#1E3442] text-[#E9D8C8] transition-all hover:border-[#FF5C8D] hover:bg-[#732553]"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#000000]/60 text-[#EBE0C2] transition-all hover:bg-[#EBE0C2] hover:text-[#000000]"
               >
                 <SpotifyIcon className="h-3.5 w-3.5" />
               </a>
@@ -150,7 +146,7 @@ export function StickyPlayer({
           )}
         </div>
 
-        {/* Center: Playback Controls + MP088 Plum-Strawberry-Siesta Seekbar */}
+        {/* Center: Playback Controls + Flat Rosary (#EBE0C2) Seekbar */}
         <div className="flex flex-1 max-w-xl flex-col items-center gap-1.5">
           <div className="flex items-center gap-3.5">
             <button
@@ -158,7 +154,7 @@ export function StickyPlayer({
               onClick={onPrev}
               disabled={!currentSong}
               aria-label="Previous track"
-              className="rounded-full p-1.5 text-[#85A3B2] transition-colors hover:text-[#E9D8C8] disabled:opacity-35"
+              className="rounded-full p-1.5 text-[#EBE0C2]/65 transition-colors hover:text-[#EBE0C2] disabled:opacity-35"
             >
               <SkipBack className="h-4 w-4 fill-current" />
             </button>
@@ -168,12 +164,12 @@ export function StickyPlayer({
               onClick={onTogglePlay}
               disabled={!currentSong}
               aria-label={isPlaying ? "Pause" : "Play"}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FF5C8D] text-[#142030] shadow-strawberry-glow transition-transform hover:scale-105 active:scale-95 disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-105 active:scale-95 disabled:opacity-40"
             >
               {isPlaying ? (
-                <Pause className="h-4 w-4 fill-[#142030]" />
+                <Pause className="h-4 w-4 fill-[#000000]" />
               ) : (
-                <Play className="h-4 w-4 translate-x-[1px] fill-[#142030]" />
+                <Play className="h-4 w-4 translate-x-[1px] fill-[#000000]" />
               )}
             </button>
 
@@ -182,21 +178,21 @@ export function StickyPlayer({
               onClick={onNext}
               disabled={!currentSong}
               aria-label="Next track"
-              className="rounded-full p-1.5 text-[#85A3B2] transition-colors hover:text-[#E9D8C8] disabled:opacity-35"
+              className="rounded-full p-1.5 text-[#EBE0C2]/65 transition-colors hover:text-[#EBE0C2] disabled:opacity-35"
             >
               <SkipForward className="h-4 w-4 fill-current" />
             </button>
           </div>
 
-          {/* Seekbar in MP088 gradient (#732553 -> #FF5C8D -> #E9D8C8) */}
+          {/* Flat Solid Seekbar (#000000 track + #EBE0C2 solid fill, ZERO gradients) */}
           <div className="flex w-full items-center gap-2">
-            <span className="w-8 text-right font-mono text-[10px] text-[#85A3B2]">
+            <span className="w-8 text-right font-mono text-[10px] text-[#EBE0C2]/60">
               {formatTime(currentTime)}
             </span>
             <div className="relative flex flex-1 items-center">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E3442]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#000000]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#732553] via-[#FF5C8D] to-[#E9D8C8] transition-[width] duration-100"
+                  className="h-full rounded-full bg-[#EBE0C2] transition-[width] duration-100"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -212,7 +208,7 @@ export function StickyPlayer({
                 className="melodify-range absolute inset-0 h-full w-full opacity-0 hover:opacity-100 focus:opacity-100"
               />
             </div>
-            <span className="w-8 font-mono text-[10px] text-[#85A3B2]">
+            <span className="w-8 font-mono text-[10px] text-[#EBE0C2]/60">
               {formatTime(duration)}
             </span>
           </div>
@@ -225,18 +221,18 @@ export function StickyPlayer({
               type="button"
               onClick={onToggleMute}
               aria-label={isMuted ? "Unmute" : "Mute"}
-              className="rounded-full p-1 text-[#85A3B2] hover:text-[#E9D8C8]"
+              className="rounded-full p-1 text-[#EBE0C2]/70 hover:text-[#EBE0C2]"
             >
               {isMuted || volume === 0 ? (
-                <VolumeX className="h-4 w-4 text-[#FF5C8D]" />
+                <VolumeX className="h-4 w-4 text-[#EBE0C2]" />
               ) : (
                 <Volume2 className="h-4 w-4" />
               )}
             </button>
             <div className="relative flex w-20 items-center">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E3442]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#000000]">
                 <div
-                  className="h-full rounded-full bg-[#E9D8C8]"
+                  className="h-full rounded-full bg-[#EBE0C2]"
                   style={{
                     width: `${Math.round((isMuted ? 0 : volume) * 100)}%`,
                   }}
@@ -258,13 +254,13 @@ export function StickyPlayer({
           <button
             type="button"
             onClick={onOpenQueueDrawer}
-            className="inline-flex items-center gap-2 rounded-full border border-[#FF5C8D]/45 bg-[#732553]/80 px-3.5 py-2 text-xs font-bold text-[#E9D8C8] transition-all hover:bg-[#FF5C8D] hover:text-[#142030] shadow-eggplant-glow"
+            className="inline-flex items-center gap-2 rounded-full bg-[#430102] px-4 py-2 text-xs font-bold text-[#EBE0C2] transition-all hover:bg-[#EBE0C2] hover:text-[#000000]"
           >
             <ListMusic className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Playlist Queue</span>
             <span className="sm:hidden">Queue</span>
             {queueCount > 0 && (
-              <span className="rounded-full bg-[#142030]/40 px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="rounded-full bg-[#000000]/35 px-1.5 py-0.5 font-mono text-[10px]">
                 {queueCount}
               </span>
             )}

@@ -114,8 +114,8 @@ export function MelodifyApp() {
   }, []);
 
   return (
-    <div className="relative min-h-screen pb-28">
-      {/* Top Navbar: Groovy Retro Display Serif Logo + Discover & Favorites + Solid Search Bar */}
+    <div className="relative min-h-screen bg-[#000000] pb-28">
+      {/* Top Navbar: Vinyl Logo + Montserrat Brand + Discover & Favorites + Solid Search Bar */}
       <Navbar
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -133,12 +133,12 @@ export function MelodifyApp() {
       {/* Main Content Container */}
       <main className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-8">
         {engine.error && (
-          <div className="mb-6 rounded-2xl border border-[#FF5C8D]/50 bg-[#732553]/40 px-4 py-3 text-sm text-[#E9D8C8]">
+          <div className="mb-6 rounded-2xl bg-[#430102] px-4 py-3 text-sm text-[#EBE0C2]">
             Engine notice: {engine.error}
           </div>
         )}
 
-        {/* SONG DETAIL VIEW (When any track is clicked) */}
+        {/* SONG DETAIL VIEW */}
         {selectedSong ? (
           <SongDetailView
             song={selectedSong}
@@ -156,9 +156,8 @@ export function MelodifyApp() {
             onBuildPlaylistFromSong={handleBuildPlaylistFromSong}
           />
         ) : activeTab === "discover" ? (
-          /* TAB 1: DISCOVER BERANDA (Hero -> Discover Music + Sort Pills -> Auto Graph Playlists) */
+          /* TAB 1: DISCOVER BERANDA */
           <div className="space-y-12">
-            {/* Front-Page Hero Section inspired by ncs.io */}
             <HeroSection
               featuredSongs={engine.songs}
               featuredPlaylist={engine.activePlaylist}
@@ -168,7 +167,6 @@ export function MelodifyApp() {
               onOpenSongDetail={handleOpenSongDetail}
             />
 
-            {/* Discover Music + Single Default Merge Sort Pill Bar + Song Grid */}
             <div className="space-y-6">
               <SortPillBar
                 activeFeature={engine.sortFeature}
@@ -185,22 +183,23 @@ export function MelodifyApp() {
 
               {!engine.isReady ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2 font-mono text-xs text-[#E9D8C8]">
-                    <span className="h-2 w-2 rounded-full bg-[#FF5C8D] animate-ping" />
+                  <div className="flex items-center gap-2 font-mono text-xs text-[#EBE0C2]">
+                    <span className="h-2 w-2 rounded-full bg-[#EBE0C2] animate-ping" />
                     Memuat dataset Spotify &amp; menyusun rekomendasi Graph otomatis...
                   </div>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {Array.from({ length: 18 }).map((_, i) => (
                       <div
                         key={i}
-                        className="animate-pulse rounded-2xl border border-[#85A3B2]/12 bg-[#1E3442]/75 p-2.5"
+                        className="animate-pulse rounded-[24px] bg-[#220C12] p-3.5 shadow-popup"
                       >
-                        <div className="aspect-square w-full rounded-2xl bg-[#142030]" />
-                        <div className="mt-3 h-3.5 w-3/4 rounded-full bg-[#E9D8C8]/15" />
-                        <div className="mt-1.5 h-3 w-1/2 rounded-full bg-[#85A3B2]/15" />
-                        <div className="mt-3 flex justify-between">
-                          <div className="h-5 w-16 rounded-full bg-[#732553]/40" />
-                          <div className="h-5 w-10 rounded-full bg-[#142030]" />
+                        <div className="aspect-square w-full rounded-2xl bg-[#000000]" />
+                        <div className="mt-3.5 h-3.5 w-3/4 rounded-full bg-[#430102]" />
+                        <div className="mt-2 h-3 w-1/2 rounded-full bg-[#000000]" />
+                        <div className="mt-4 flex items-center justify-between px-1">
+                          <div className="h-9 w-9 rounded-full bg-[#000000]" />
+                          <div className="h-11 w-11 rounded-full bg-[#430102]" />
+                          <div className="h-9 w-9 rounded-full bg-[#000000]" />
                         </div>
                       </div>
                     ))}
@@ -208,7 +207,8 @@ export function MelodifyApp() {
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                  {/* Spacious Pop-Up Card Grid */}
+                  <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {engine.songs.map((song) => (
                       <SongCard
                         key={song.idx}
@@ -226,13 +226,13 @@ export function MelodifyApp() {
                     ))}
                   </div>
 
-                  {/* Pagination Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#85A3B2]/20 bg-[#1E3442]/80 px-4 py-3 text-xs">
-                    <span className="font-mono text-[#85A3B2]">
+                  {/* Flat Pagination Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#220C12] px-5 py-3.5 text-xs shadow-panel">
+                    <span className="font-mono text-[#EBE0C2]/65">
                       Halaman{" "}
-                      <strong className="text-[#E9D8C8]">{engine.page}</strong>{" "}
+                      <strong className="text-[#EBE0C2]">{engine.page}</strong>{" "}
                       dari{" "}
-                      <strong className="text-[#E9D8C8]">
+                      <strong className="text-[#EBE0C2]">
                         {totalPages.toLocaleString()}
                       </strong>{" "}
                       • Menampilkan {(engine.page - 1) * PAGE_SIZE + 1}–
@@ -248,7 +248,7 @@ export function MelodifyApp() {
                           engine.goToPage(engine.page - 1);
                           scrollToSection("discover-section");
                         }}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#85A3B2]/25 bg-[#142030] px-3.5 py-1.5 font-bold text-[#E9D8C8] transition-colors hover:border-[#FF5C8D] hover:bg-[#732553] disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#000000] px-4 py-2 font-bold text-[#EBE0C2] transition-colors hover:bg-[#430102] disabled:opacity-40"
                       >
                         <ChevronLeft className="h-3.5 w-3.5" />
                         Prev
@@ -261,7 +261,7 @@ export function MelodifyApp() {
                           engine.goToPage(engine.page + 1);
                           scrollToSection("discover-section");
                         }}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#FF5C8D] px-3.5 py-1.5 font-extrabold text-[#142030] shadow-strawberry-glow transition-transform hover:scale-[1.03] disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#EBE0C2] px-4 py-2 font-extrabold text-[#000000] transition-transform hover:scale-[1.03] disabled:opacity-40"
                       >
                         Next
                         <ChevronRight className="h-3.5 w-3.5" />
@@ -272,7 +272,6 @@ export function MelodifyApp() {
               )}
             </div>
 
-            {/* Spotify-Style Auto Recommended Playlists powered by Weighted Graph Algorithm */}
             {engine.isReady && (
               <RecommendedPlaylistsSection
                 playlists={engine.recommendedPlaylists}
@@ -322,7 +321,7 @@ export function MelodifyApp() {
         onOpenDetail={handleOpenSongDetail}
       />
 
-      {/* Sticky Bottom Glassmorphic Audio Player */}
+      {/* Sticky Bottom Audio Player */}
       <StickyPlayer
         currentSong={player.currentSong}
         isPlaying={player.isPlaying}

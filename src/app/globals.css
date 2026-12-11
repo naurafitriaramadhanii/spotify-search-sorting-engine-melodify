@@ -4,54 +4,45 @@
 
 @layer base {
   :root {
-    --mp088-heise: #142030;
-    --mp088-whale: #1e3442;
-    --mp088-eggplant: #732553;
-    --mp088-strawberry: #ff5c8d;
-    --mp088-siesta: #e9d8c8;
-    --mp088-grauzone: #85a3b2;
+    --color-corset: #000000;
+    --color-damask: #220c12;
+    --color-rose: #430102;
+    --color-rosary: #ebe0c2;
   }
 
   html {
-    background-color: #142030;
-    color: #e9d8c8;
+    background-color: #000000;
+    color: #ebe0c2;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #142030;
-    /* MP088 luminous plum-strawberry-siesta mesh bloom over Hēi Sè Black */
-    background-image:
-      radial-gradient(ellipse 64% 52% at 88% -8%, rgba(255, 92, 141, 0.24), transparent 58%),
-      radial-gradient(ellipse 68% 55% at 72% 18%, rgba(115, 37, 83, 0.44), transparent 62%),
-      radial-gradient(ellipse 56% 48% at 10% 10%, rgba(30, 52, 66, 0.85), transparent 64%),
-      radial-gradient(ellipse 55% 42% at 24% 102%, rgba(233, 216, 200, 0.12), transparent 60%),
-      radial-gradient(ellipse 50% 44% at 85% 96%, rgba(115, 37, 83, 0.36), transparent 62%);
-    background-attachment: fixed;
+    background-color: #000000;
+    color: #ebe0c2;
   }
 }
 
-/* MP088 Scrollbar */
+/* Clean Spotify-style Flat Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #142030;
+  background: #000000;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e3442;
+  background: #220c12;
   border-radius: 9999px;
-  border: 2px solid #142030;
+  border: 2px solid #000000;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #732553;
+  background: #430102;
 }
 
-/* Range slider styling in MP088 Stellar Strawberry + Siesta Tan */
+/* Flat solid range slider styling */
 input[type="range"].melodify-range {
   -webkit-appearance: none;
   appearance: none;
@@ -65,23 +56,21 @@ input[type="range"].melodify-range::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #e9d8c8;
-  border: 2px solid #732553;
-  box-shadow: 0 0 12px rgba(255, 92, 141, 0.7);
+  background: #ebe0c2;
+  border: 2px solid #000000;
   transition: transform 0.15s ease;
 }
 
 input[type="range"].melodify-range:hover::-webkit-slider-thumb {
-  transform: scale(1.2);
+  transform: scale(1.18);
 }
 
 input[type="range"].melodify-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #e9d8c8;
-  border: 2px solid #732553;
-  box-shadow: 0 0 12px rgba(255, 92, 141, 0.7);
+  background: #ebe0c2;
+  border: 2px solid #000000;
 }
 
 @keyframes eq-bar {

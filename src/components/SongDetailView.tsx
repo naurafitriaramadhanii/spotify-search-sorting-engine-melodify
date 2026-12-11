@@ -42,10 +42,6 @@ interface SongDetailViewProps {
   onBuildPlaylistFromSong: (song: Song) => void;
 }
 
-/**
- * Classifies a track into a human-friendly genre/mood label directly from its
- * real Spotify audio features.
- */
 function classifySongMood(song: Song): {
   primaryGenre: string;
   tags: string[];
@@ -82,10 +78,6 @@ function classifySongMood(song: Song): {
   return { primaryGenre, tags: tags.slice(0, 3) };
 }
 
-/**
- * Generates deterministic 64-bar waveform amplitudes sculpted from the song's
- * real audio features (`energy`, `danceability`, `loudness`) and `spotify_id`.
- */
 function generateWaveformBars(song: Song): number[] {
   const count = 64;
   const bars: number[] = new Array(count);
@@ -100,16 +92,14 @@ function generateWaveformBars(song: Song): number[] {
   for (let i = 0; i < count; i++) {
     seed = (seed * 16807) % 2147483647;
     const rand = (seed % 1000) / 1000;
-    // Smooth musical phrase envelope (intro -> chorus peak -> bridge -> outro)
     const t = i / (count - 1);
     const envelope =
       0.55 +
       0.45 * Math.sin(t * Math.PI) * (0.8 + 0.2 * Math.cos(t * Math.PI * 4));
-    const height = Math.min(
+    bars[i] = Math.min(
       1,
       Math.max(0.14, energyFloor + rand * peakScale * envelope)
     );
-    bars[i] = height;
   }
   return bars;
 }
@@ -166,7 +156,8 @@ export function SongDetailView({
       : 0;
 
   const handleWaveformClick = (barIndex: number) => {
-    const targetSec = ((barIndex + 0.5) / waveformBars.length) * (duration || 30);
+    const targetSec =
+      ((barIndex + 0.5) / waveformBars.length) * (duration || 30);
     if (!isCurrentTrack) {
       onPlayToggle(song);
       setTimeout(() => onSeek(targetSec), 120);
@@ -193,7 +184,7 @@ export function SongDetailView({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#85A3B2]/30 bg-[#1E3442] px-3.5 py-1.5 font-bold text-[#E9D8C8] transition-all hover:border-[#FF5C8D] hover:bg-[#732553]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#220C12] px-4 py-1.5 font-bold text-[#EBE0C2] transition-colors hover:bg-[#430102]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Kembali
@@ -201,43 +192,37 @@ export function SongDetailView({
 
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-[#85A3B2]"
+            className="flex items-center gap-1.5 text-[#EBE0C2]/60"
           >
             <button
               type="button"
               onClick={onBack}
-              className="hover:text-[#E9D8C8] transition-colors"
+              className="hover:text-[#EBE0C2] transition-colors"
             >
               Discover
             </button>
             <ChevronRight className="h-3.5 w-3.5" />
-            <span className="text-[#FF5C8D] font-semibold">
+            <span className="font-semibold text-[#EBE0C2]">
               {mood.primaryGenre}
             </span>
             <ChevronRight className="h-3.5 w-3.5 hidden sm:inline" />
-            <span className="hidden sm:inline truncate max-w-[240px] text-[#E9D8C8] font-medium">
+            <span className="hidden sm:inline truncate max-w-[240px] text-[#EBE0C2]/80">
               {song.name}
             </span>
           </nav>
         </div>
 
-        <span className="font-mono text-[11px] text-[#85A3B2]">
-          ID: <code className="text-[#E9D8C8]">{song.spotify_id}</code>
+        <span className="font-mono text-[11px] text-[#EBE0C2]/60">
+          ID: <code className="text-[#EBE0C2]">{song.spotify_id}</code>
         </span>
       </div>
 
-      {/* Main Dark Editorial Detail Hero (Reference Layout: Left Cover | Center Info + Waveform | Right LISTEN ON) */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-[#85A3B2]/25 bg-gradient-to-r from-[#142030] via-[#1E3442] to-[#732553]/75 p-6 sm:p-8 lg:p-10 shadow-card">
-        {/* Ambient blurred glow behind hero */}
-        <div
-          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-35 blur-3xl"
-          style={{ background: "#FF5C8D" }}
-        />
-
-        <div className="relative z-10 grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+      {/* Main Flat Solid Detail Hero (Damask #220C12 surface, zero gradients) */}
+      <div className="rounded-[2rem] bg-[#220C12] p-6 sm:p-8 lg:p-10 shadow-panel">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* LEFT COLUMN: Large Square Album Cover */}
           <div className="lg:col-span-3 flex justify-center lg:justify-start">
-            <div className="relative aspect-square w-56 sm:w-64 lg:w-full max-w-[270px] overflow-hidden rounded-2xl border-2 border-[#E9D8C8]/25 bg-[#142030] shadow-2xl">
+            <div className="relative aspect-square w-56 sm:w-64 lg:w-full max-w-[270px] overflow-hidden rounded-2xl bg-[#000000] shadow-popup">
               {song.img ? (
                 <img
                   src={song.img}
@@ -246,43 +231,39 @@ export function SongDetailView({
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
-                  <Music2 className="h-14 w-14 text-[#85A3B2]/50" />
+                  <Music2 className="h-14 w-14 text-[#EBE0C2]/40" />
                 </div>
               )}
-              <span className="absolute top-3 left-3 rounded-lg bg-[#142030]/90 border border-[#E9D8C8]/25 px-2.5 py-0.5 font-retro text-xs font-bold italic text-[#E9D8C8]">
-                Melodify
-              </span>
             </div>
           </div>
 
-          {/* CENTER COLUMN: Metadata, Big Title, Artist, Primary Actions & Interactive Waveform */}
+          {/* CENTER COLUMN: Metadata, Title, Artist, Action Row, Interactive Waveform */}
           <div className="lg:col-span-6 space-y-4">
-            {/* Genre / Metadata Strip */}
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#85A3B2]">
-              <span className="rounded-md border border-[#E9D8C8]/30 bg-[#142030] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#E9D8C8]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#EBE0C2]/65">
+              <span className="rounded-md bg-[#430102] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#EBE0C2]">
                 SPOTIFY
               </span>
-              <span className="font-semibold text-[#E9D8C8]">
+              <span className="font-bold text-[#EBE0C2]">
                 {mood.primaryGenre}
               </span>
               <span>•</span>
               <span>Loudness {song.loudness.toFixed(1)} dB</span>
               <span>•</span>
-              <span>{song.preview ? "30s MP3 Preview" : "30s Vibe Preview"}</span>
+              <span>
+                {song.preview ? "30s MP3 Preview" : "30s Vibe Preview"}
+              </span>
             </div>
 
-            {/* Bold Track Title */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-[1.08] tracking-tight text-[#E9D8C8]">
+            <h1 className="font-brand text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-[1.08] tracking-tight text-[#EBE0C2]">
               {song.name}
             </h1>
 
-            {/* Artist & Mood Chips */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#732553] border border-[#FF5C8D]/50 text-xs font-extrabold text-[#E9D8C8]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#430102] text-xs font-extrabold text-[#EBE0C2]">
                   {song.artist.charAt(0).toUpperCase()}
                 </span>
-                <span className="text-base font-bold text-[#E9D8C8]">
+                <span className="text-base font-bold text-[#EBE0C2]">
                   {song.artist}
                 </span>
               </div>
@@ -291,7 +272,7 @@ export function SongDetailView({
                 {mood.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-[#142030]/85 border border-[#85A3B2]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#85A3B2]"
+                    className="rounded-full bg-[#000000]/65 px-2.5 py-0.5 text-[11px] font-semibold text-[#EBE0C2]/80"
                   >
                     + {tag}
                   </span>
@@ -299,7 +280,7 @@ export function SongDetailView({
               </div>
             </div>
 
-            {/* Primary Action Buttons Row (matching NCS detail bar) */}
+            {/* Action Buttons Row */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
@@ -307,12 +288,12 @@ export function SongDetailView({
                 aria-label={
                   isCurrentTrack && isPlaying ? "Pause preview" : "Play preview"
                 }
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FF5C8D] text-[#142030] shadow-strawberry-glow transition-transform hover:scale-105 active:scale-95"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-105 active:scale-95"
               >
                 {isCurrentTrack && isPlaying ? (
-                  <Pause className="h-5 w-5 fill-[#142030]" />
+                  <Pause className="h-5 w-5 fill-[#000000]" />
                 ) : (
-                  <Play className="h-5 w-5 translate-x-[1px] fill-[#142030]" />
+                  <Play className="h-5 w-5 translate-x-[1px] fill-[#000000]" />
                 )}
               </button>
 
@@ -320,25 +301,25 @@ export function SongDetailView({
                 href={spotifyWebUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#E9D8C8] px-5 py-3 text-xs sm:text-sm font-extrabold text-[#142030] shadow-siesta-glow transition-transform hover:scale-[1.03]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#EBE0C2] px-5 py-3 text-xs sm:text-sm font-extrabold text-[#000000] transition-transform hover:scale-[1.03]"
               >
-                <SpotifyIcon className="h-4 w-4 text-[#142030]" />
+                <SpotifyIcon className="h-4 w-4 text-[#000000]" />
                 Buka di Spotify
               </a>
 
               <button
                 type="button"
                 onClick={handleCopyCredit}
-                className="inline-flex items-center gap-2 rounded-full border border-[#85A3B2]/35 bg-[#142030]/85 px-4 py-3 text-xs sm:text-sm font-bold text-[#E9D8C8] transition-all hover:border-[#FF5C8D] hover:bg-[#732553]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#430102] px-4 py-3 text-xs sm:text-sm font-bold text-[#EBE0C2] transition-colors hover:bg-[#000000]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-4 w-4 text-[#FF5C8D]" />
+                    <Check className="h-4 w-4" />
                     Credit Disalin!
                   </>
                 ) : (
                   <>
-                    <Copy className="h-4 w-4 text-[#85A3B2]" />
+                    <Copy className="h-4 w-4" />
                     Copy credit
                   </>
                 )}
@@ -351,24 +332,22 @@ export function SongDetailView({
                 aria-label={
                   isFavorite ? "Hapus dari Favorit" : "Simpan ke Favorit"
                 }
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition-all ${
                   isFavorite
-                    ? "border-[#FF5C8D] bg-[#FF5C8D] text-[#142030] shadow-strawberry-glow"
-                    : "border-[#85A3B2]/35 bg-[#142030]/85 text-[#E9D8C8] hover:border-[#FF5C8D] hover:text-[#FF5C8D]"
+                    ? "bg-[#EBE0C2] text-[#430102]"
+                    : "bg-[#000000]/65 text-[#EBE0C2] hover:bg-[#430102]"
                 }`}
               >
                 <Heart
-                  className={`h-5 w-5 ${
-                    isFavorite ? "fill-[#142030]" : ""
-                  }`}
+                  className={`h-5 w-5 ${isFavorite ? "fill-[#430102]" : ""}`}
                 />
               </button>
             </div>
 
-            {/* Interactive Audio Preview Waveform Bar (Inspired by reference screenshot) */}
+            {/* Interactive Flat Audio Waveform Preview Bar */}
             <div className="pt-2 space-y-2">
               <div
-                className="flex h-16 w-full items-center gap-[3px] rounded-2xl border border-[#85A3B2]/20 bg-[#142030]/80 px-3 py-2 cursor-pointer"
+                className="flex h-16 w-full items-center gap-[3px] rounded-2xl bg-[#000000]/75 px-3 py-2 cursor-pointer"
                 role="slider"
                 aria-label="Waveform audio preview seekbar"
                 aria-valuemin={0}
@@ -390,8 +369,8 @@ export function SongDetailView({
                       <span
                         className={`w-full rounded-full transition-all duration-150 ${
                           isFilled
-                            ? "bg-gradient-to-t from-[#732553] via-[#FF5C8D] to-[#E9D8C8]"
-                            : "bg-[#85A3B2]/35 group-hover:bg-[#FF5C8D]/80"
+                            ? "bg-[#EBE0C2]"
+                            : "bg-[#430102] group-hover:bg-[#EBE0C2]/75"
                         }`}
                         style={{ height: `${Math.round(amp * 100)}%` }}
                       />
@@ -400,7 +379,7 @@ export function SongDetailView({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#85A3B2]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#EBE0C2]/65">
                 <span className="font-mono">
                   {isCurrentTrack ? formatTime(currentTime) : "0:00"} /{" "}
                   {formatTime(duration || 30)} • 30-second preview
@@ -409,7 +388,7 @@ export function SongDetailView({
                   href={spotifyWebUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-[#E9D8C8] underline decoration-[#FF5C8D] underline-offset-4 hover:text-[#FF5C8D]"
+                  className="font-semibold text-[#EBE0C2] underline underline-offset-4 hover:text-white"
                 >
                   Listen to the full track on Spotify
                 </a>
@@ -417,9 +396,9 @@ export function SongDetailView({
             </div>
           </div>
 
-          {/* RIGHT COLUMN: "LISTEN ON" Platform List (Direct reference match!) */}
-          <div className="lg:col-span-3 lg:border-l lg:border-[#85A3B2]/20 lg:pl-6 space-y-3">
-            <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#85A3B2]">
+          {/* RIGHT COLUMN: "LISTEN ON" Platform List */}
+          <div className="lg:col-span-3 space-y-3">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#EBE0C2]/60">
               LISTEN ON
             </h2>
 
@@ -428,15 +407,15 @@ export function SongDetailView({
                 href={spotifyWebUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between rounded-2xl border border-[#85A3B2]/20 bg-[#142030]/85 px-3.5 py-2.5 transition-all hover:border-[#FF5C8D] hover:bg-[#732553]/70"
+                className="group flex items-center justify-between rounded-2xl bg-[#000000]/65 px-3.5 py-2.5 transition-colors hover:bg-[#430102]"
               >
-                <span className="flex items-center gap-2.5 text-sm font-bold text-[#E9D8C8]">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1DB954]/20 text-[#1DB954]">
+                <span className="flex items-center gap-2.5 text-sm font-bold text-[#EBE0C2]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000]">
                     <SpotifyIcon className="h-4 w-4" />
                   </span>
                   Spotify Web
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#85A3B2] group-hover:text-[#E9D8C8]">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EBE0C2]/65 group-hover:text-[#EBE0C2]">
                   Play <ChevronRight className="h-3.5 w-3.5" />
                 </span>
               </a>
@@ -444,15 +423,15 @@ export function SongDetailView({
               {spotifyAppUri && (
                 <a
                   href={spotifyAppUri}
-                  className="group flex items-center justify-between rounded-2xl border border-[#85A3B2]/20 bg-[#142030]/85 px-3.5 py-2.5 transition-all hover:border-[#FF5C8D] hover:bg-[#732553]/70"
+                  className="group flex items-center justify-between rounded-2xl bg-[#000000]/65 px-3.5 py-2.5 transition-colors hover:bg-[#430102]"
                 >
-                  <span className="flex items-center gap-2.5 text-sm font-bold text-[#E9D8C8]">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FF5C8D]/20 text-[#FF5C8D]">
+                  <span className="flex items-center gap-2.5 text-sm font-bold text-[#EBE0C2]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#430102] text-[#EBE0C2]">
                       <SpotifyIcon className="h-4 w-4" />
                     </span>
                     Spotify App
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#85A3B2] group-hover:text-[#E9D8C8]">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EBE0C2]/65 group-hover:text-[#EBE0C2]">
                     Open <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </a>
@@ -462,15 +441,15 @@ export function SongDetailView({
                 href={appleMusicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between rounded-2xl border border-[#85A3B2]/20 bg-[#142030]/85 px-3.5 py-2.5 transition-all hover:border-[#FF5C8D] hover:bg-[#732553]/70"
+                className="group flex items-center justify-between rounded-2xl bg-[#000000]/65 px-3.5 py-2.5 transition-colors hover:bg-[#430102]"
               >
-                <span className="flex items-center gap-2.5 text-sm font-bold text-[#E9D8C8]">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FF5C8D]/25 text-[#FF5C8D]">
+                <span className="flex items-center gap-2.5 text-sm font-bold text-[#EBE0C2]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#430102] text-[#EBE0C2]">
                     <Music className="h-4 w-4" />
                   </span>
                   Apple Music
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#85A3B2] group-hover:text-[#E9D8C8]">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EBE0C2]/65 group-hover:text-[#EBE0C2]">
                   Play <ChevronRight className="h-3.5 w-3.5" />
                 </span>
               </a>
@@ -479,15 +458,15 @@ export function SongDetailView({
                 href={youtubeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between rounded-2xl border border-[#85A3B2]/20 bg-[#142030]/85 px-3.5 py-2.5 transition-all hover:border-[#FF5C8D] hover:bg-[#732553]/70"
+                className="group flex items-center justify-between rounded-2xl bg-[#000000]/65 px-3.5 py-2.5 transition-colors hover:bg-[#430102]"
               >
-                <span className="flex items-center gap-2.5 text-sm font-bold text-[#E9D8C8]">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#732553] text-[#E9D8C8]">
+                <span className="flex items-center gap-2.5 text-sm font-bold text-[#EBE0C2]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#430102] text-[#EBE0C2]">
                     <Tv className="h-4 w-4" />
                   </span>
                   YouTube
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#85A3B2] group-hover:text-[#E9D8C8]">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EBE0C2]/65 group-hover:text-[#EBE0C2]">
                   Watch <ChevronRight className="h-3.5 w-3.5" />
                 </span>
               </a>
@@ -496,15 +475,15 @@ export function SongDetailView({
                 href={tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between rounded-2xl border border-[#85A3B2]/20 bg-[#142030]/85 px-3.5 py-2.5 transition-all hover:border-[#FF5C8D] hover:bg-[#732553]/70"
+                className="group flex items-center justify-between rounded-2xl bg-[#000000]/65 px-3.5 py-2.5 transition-colors hover:bg-[#430102]"
               >
-                <span className="flex items-center gap-2.5 text-sm font-bold text-[#E9D8C8]">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E9D8C8]/20 text-[#E9D8C8]">
+                <span className="flex items-center gap-2.5 text-sm font-bold text-[#EBE0C2]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#430102] text-[#EBE0C2]">
                     <Disc3 className="h-4 w-4" />
                   </span>
                   TikTok Sound
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#85A3B2] group-hover:text-[#E9D8C8]">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EBE0C2]/65 group-hover:text-[#EBE0C2]">
                   Find <ChevronRight className="h-3.5 w-3.5" />
                 </span>
               </a>
@@ -513,31 +492,31 @@ export function SongDetailView({
         </div>
       </div>
 
-      {/* BOTTOM SECTION: Left Audio Features Breakdown | Right Credit Block & Quick Graph Playlist CTA */}
+      {/* BOTTOM SECTION: Left Audio Features Breakdown | Right Credit Block & Track Info */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: 8 Real Spotify Audio Features Breakdown */}
-        <div className="lg:col-span-7 rounded-3xl border border-[#85A3B2]/22 bg-[#1E3442]/82 p-5 sm:p-6 shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#85A3B2]/15">
+        <div className="lg:col-span-7 rounded-[28px] bg-[#220C12] p-5 sm:p-6 shadow-panel">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
             <div>
-              <h2 className="text-lg font-extrabold text-[#E9D8C8]">
+              <h2 className="text-lg font-extrabold text-[#EBE0C2]">
                 Rincian Fitur Audio Spotify
               </h2>
-              <p className="text-xs text-[#85A3B2]">
-                Profil akustik numerik yang digunakan untuk sorting &amp; kemiripan Graph playlist.
+              <p className="text-xs text-[#EBE0C2]/65">
+                Profil akustik numerik untuk sorting &amp; kemiripan Graph playlist.
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => onBuildPlaylistFromSong(song)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C8D] px-4 py-2 text-xs font-extrabold text-[#142030] shadow-strawberry-glow transition-transform hover:scale-[1.03]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#EBE0C2] px-4 py-2 text-xs font-extrabold text-[#000000] transition-transform hover:scale-[1.03]"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Buat Auto Graph Playlist
             </button>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="mt-2 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {SORT_FEATURES.map((key) => {
               const info = AUDIO_FEATURE_META[key];
               const rawVal = song[key];
@@ -546,23 +525,23 @@ export function SongDetailView({
               return (
                 <div
                   key={key}
-                  className="rounded-2xl border border-[#85A3B2]/15 bg-[#142030]/80 p-3.5 space-y-2"
+                  className="rounded-2xl bg-[#000000]/65 p-3.5 space-y-2"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#E9D8C8]">
+                    <span className="font-bold text-[#EBE0C2]">
                       {info.label}
                     </span>
-                    <span className="font-mono font-bold text-[#FF5C8D]">
+                    <span className="font-mono font-bold text-[#EBE0C2]">
                       {info.formatValue(rawVal)}
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#1E3442]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#220C12]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#732553] via-[#FF5C8D] to-[#E9D8C8]"
+                      className="h-full rounded-full bg-[#EBE0C2]"
                       style={{ width: `${Math.max(4, pct)}%` }}
                     />
                   </div>
-                  <p className="text-[11px] leading-snug text-[#85A3B2]">
+                  <p className="text-[11px] leading-snug text-[#EBE0C2]/60">
                     {info.description}
                   </p>
                 </div>
@@ -571,20 +550,19 @@ export function SongDetailView({
           </div>
         </div>
 
-        {/* Right: Credit Block with Quick Copy + Track Details Card */}
+        {/* Right: Credit Block + Track Details Card */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Credit Box (Reference bottom-right match) */}
-          <div className="rounded-3xl border border-[#85A3B2]/22 bg-[#1E3442]/82 p-5 sm:p-6 shadow-card space-y-4">
+          <div className="rounded-[28px] bg-[#220C12] p-5 sm:p-6 shadow-panel space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-[#E9D8C8]">Credit</h2>
+              <h2 className="text-lg font-extrabold text-[#EBE0C2]">Credit</h2>
               <button
                 type="button"
                 onClick={handleCopyCredit}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#E9D8C8] px-3.5 py-1.5 text-xs font-extrabold text-[#142030] transition-transform hover:scale-[1.03]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#EBE0C2] px-3.5 py-1.5 text-xs font-extrabold text-[#000000] transition-transform hover:scale-[1.03]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#732553]" />
+                    <Check className="h-3.5 w-3.5" />
                     Tersalin
                   </>
                 ) : (
@@ -596,60 +574,59 @@ export function SongDetailView({
               </button>
             </div>
 
-            <div className="rounded-2xl border border-[#85A3B2]/20 bg-[#142030] p-4 font-mono text-xs leading-relaxed text-[#E9D8C8] space-y-1.5 break-all">
+            <div className="rounded-2xl bg-[#000000] p-4 font-mono text-xs leading-relaxed text-[#EBE0C2] space-y-1.5 break-all">
               <p>
-                <span className="text-[#85A3B2]">Song:</span> {song.artist} -{" "}
+                <span className="text-[#EBE0C2]/55">Song:</span> {song.artist} -{" "}
                 {song.name}
               </p>
               <p>
-                <span className="text-[#85A3B2]">Spotify:</span>{" "}
+                <span className="text-[#EBE0C2]/55">Spotify:</span>{" "}
                 <a
                   href={spotifyWebUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#FF5C8D] hover:underline"
+                  className="text-[#EBE0C2] underline underline-offset-2 hover:text-white"
                 >
                   {spotifyWebUrl}
                 </a>
               </p>
-              <p className="text-[#85A3B2]">
+              <p className="text-[#EBE0C2]/55">
                 Discovered via Melodify Spotify Explorer
               </p>
             </div>
           </div>
 
-          {/* Track Metadata Summary */}
-          <div className="rounded-3xl border border-[#85A3B2]/22 bg-[#1E3442]/82 p-5 sm:p-6 shadow-card space-y-3">
-            <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#85A3B2]">
+          <div className="rounded-[28px] bg-[#220C12] p-5 sm:p-6 shadow-panel space-y-3">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#EBE0C2]/60">
               Info Track Spotify
             </h3>
-            <dl className="divide-y divide-[#85A3B2]/15 text-xs">
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-[#85A3B2]">Spotify Track ID</dt>
-                <dd className="font-mono font-bold text-[#E9D8C8]">
+            <dl className="space-y-2.5 text-xs">
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Spotify Track ID</dt>
+                <dd className="font-mono font-bold text-[#EBE0C2]">
                   {song.spotify_id}
                 </dd>
               </div>
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-[#85A3B2]">Kategori Vibe</dt>
-                <dd className="font-bold text-[#FF5C8D]">
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Kategori Vibe</dt>
+                <dd className="font-bold text-[#EBE0C2]">
                   {mood.primaryGenre}
                 </dd>
               </div>
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-[#85A3B2]">Audio Preview</dt>
-                <dd className="font-semibold text-[#E9D8C8]">
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Audio Preview</dt>
+                <dd className="font-semibold text-[#EBE0C2]">
                   {song.preview ? "Spotify MP3 30s" : "Vibe Synth 30s"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between pt-2.5">
-                <dt className="text-[#85A3B2]">Tautan Resmi</dt>
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Tautan Resmi</dt>
                 <dd>
                   <a
                     href={spotifyWebUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-[#E9D8C8] hover:text-[#FF5C8D]"
+                    className="inline-flex items-center gap-1 font-bold text-[#EBE0C2] hover:underline"
                   >
                     open.spotify.com
                     <ExternalLink className="h-3 w-3" />

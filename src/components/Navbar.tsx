@@ -46,7 +46,7 @@ export function Navbar({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Global "/" shortcut to focus the high-contrast Search Bar
+  // Global "/" shortcut to focus Search Bar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -84,39 +84,38 @@ export function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#85A3B2]/25 bg-[#142030] shadow-lg">
+    <header className="sticky top-0 z-50 w-full bg-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Left: Groovy Vintage / Retro Display Serif Brand Title + Discover/Favorites Nav */}
+        {/* Left: Vinyl Disc Logo + Montserrat "Melodify" Brand Title + Discover/Favorites Nav */}
         <div className="flex items-center gap-6 lg:gap-8">
           <button
             type="button"
             onClick={() => onTabChange("discover")}
             className="group flex items-center gap-3 text-left focus:outline-none"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF5C8D] via-[#732553] to-[#1E3442] shadow-strawberry-glow transition-transform group-hover:scale-105">
-              <SpotifyIcon className="h-5 w-5 text-[#E9D8C8]" />
+            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#000000] shadow-md transition-transform duration-500 group-hover:rotate-45">
+              <img
+                src="/images/vinyl-logo.png"
+                alt="Melodify Vinyl Logo"
+                className="h-full w-full object-cover"
+              />
             </span>
-            <div className="flex flex-col leading-none">
-              <span className="font-retro text-2xl font-black italic tracking-tight text-[#E9D8C8] group-hover:text-white">
-                Melodify
-              </span>
-              <span className="font-retro text-[11px] font-bold italic tracking-wide text-[#FF5C8D]">
-                Spotify Explorer
-              </span>
-            </div>
+            <span className="font-brand text-xl sm:text-2xl font-extrabold tracking-tight text-[#EBE0C2] group-hover:text-white">
+              Melodify
+            </span>
           </button>
 
           <nav
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-1.5"
+            className="hidden md:flex items-center gap-2"
           >
             <button
               type="button"
               onClick={() => onTabChange("discover")}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-all ${
                 activeTab === "discover"
-                  ? "bg-[#732553] text-[#E9D8C8] border border-[#FF5C8D]/60 shadow-eggplant-glow"
-                  : "text-[#85A3B2] hover:text-[#E9D8C8] hover:bg-[#1E3442] border border-transparent"
+                  ? "bg-[#EBE0C2] text-[#000000]"
+                  : "bg-[#220C12] text-[#EBE0C2]/80 hover:bg-[#430102] hover:text-[#EBE0C2]"
               }`}
             >
               <Compass className="h-4 w-4" />
@@ -126,18 +125,18 @@ export function Navbar({
             <button
               type="button"
               onClick={() => onTabChange("favorites")}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-all ${
                 activeTab === "favorites"
-                  ? "bg-[#FF5C8D] text-[#142030] border border-[#FF5C8D] shadow-strawberry-glow"
-                  : "text-[#85A3B2] hover:text-[#E9D8C8] hover:bg-[#1E3442] border border-transparent"
+                  ? "bg-[#EBE0C2] text-[#000000]"
+                  : "bg-[#220C12] text-[#EBE0C2]/80 hover:bg-[#430102] hover:text-[#EBE0C2]"
               }`}
             >
               <Heart
                 className={`h-4 w-4 ${
                   activeTab === "favorites"
-                    ? "fill-[#142030] text-[#142030]"
+                    ? "fill-[#430102] text-[#430102]"
                     : favoriteCount > 0
-                    ? "fill-[#FF5C8D] text-[#FF5C8D]"
+                    ? "fill-[#EBE0C2] text-[#EBE0C2]"
                     : ""
                 }`}
               />
@@ -145,8 +144,8 @@ export function Navbar({
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                   activeTab === "favorites"
-                    ? "bg-[#142030]/20 text-[#142030]"
-                    : "bg-[#732553] text-[#E9D8C8]"
+                    ? "bg-[#430102] text-[#EBE0C2]"
+                    : "bg-[#430102] text-[#EBE0C2]"
                 }`}
               >
                 {favoriteCount}
@@ -155,15 +154,15 @@ export function Navbar({
           </nav>
         </div>
 
-        {/* Right: High-Contrast Solid Pill Search Bar + Favorites Quick Button */}
+        {/* Right: High-Contrast Solid Rosary (#EBE0C2) Search Bar + Favorites Quick Button */}
         <div className="flex flex-1 md:flex-none items-center justify-end gap-3">
           <div
             ref={dropdownRef}
             className="relative z-[100] w-full max-w-md md:w-[360px] lg:w-[440px]"
           >
-            {/* High-Contrast Solid Siesta Tan (#E9D8C8) Search Bar */}
-            <div className="flex items-center rounded-full bg-[#E9D8C8] border-2 border-[#FF5C8D]/55 px-4 py-2 shadow-siesta-glow transition-all focus-within:border-[#FF5C8D] focus-within:ring-4 focus-within:ring-[#FF5C8D]/30">
-              <Search className="h-4 w-4 shrink-0 text-[#732553]" />
+            {/* Solid High-Contrast Pill Search Bar */}
+            <div className="flex items-center rounded-full bg-[#EBE0C2] px-4 py-2.5 shadow-md transition-all focus-within:ring-2 focus-within:ring-[#430102]">
+              <Search className="h-4 w-4 shrink-0 text-[#430102]" />
               <input
                 ref={inputRef}
                 type="text"
@@ -175,7 +174,7 @@ export function Navbar({
                 }}
                 placeholder="Cari judul lagu atau artis Spotify..."
                 aria-label="Search Spotify tracks or artists"
-                className="mx-2.5 w-full bg-transparent text-sm font-semibold text-[#142030] placeholder-[#1E3442]/65 focus:outline-none"
+                className="mx-2.5 w-full bg-transparent text-sm font-semibold text-[#000000] placeholder-[#220C12]/60 focus:outline-none"
               />
               {searchQuery ? (
                 <button
@@ -184,48 +183,48 @@ export function Navbar({
                     onSearchChange("");
                     inputRef.current?.focus();
                   }}
-                  className="rounded-full p-0.5 text-[#732553] hover:bg-[#142030]/10 hover:text-[#142030]"
+                  className="rounded-full p-0.5 text-[#430102] hover:bg-[#000000]/10 hover:text-[#000000]"
                   aria-label="Clear search"
                 >
                   <X className="h-4 w-4" />
                 </button>
               ) : (
-                <kbd className="hidden sm:inline-flex h-5 min-w-[22px] items-center justify-center rounded-md bg-[#142030] px-1.5 font-mono text-[11px] font-bold text-[#E9D8C8]">
+                <kbd className="hidden sm:inline-flex h-5 min-w-[22px] items-center justify-center rounded-md bg-[#220C12] px-1.5 font-mono text-[11px] font-bold text-[#EBE0C2]">
                   /
                 </kbd>
               )}
             </div>
 
-            {/* 100% SOLID (NON-TRANSPARENT) High Z-Index Search Results Dropdown */}
+            {/* 100% SOLID High Z-Index Search Results Dropdown (Damask #220C12 + Rose #430102) */}
             {dropdownOpen && (
-              <div className="absolute right-0 mt-2.5 z-[110] w-full min-w-[320px] sm:w-[480px] overflow-hidden rounded-3xl border-2 border-[#FF5C8D]/60 bg-[#142030] shadow-[0_28px_70px_rgba(4,8,16,0.98)]">
-                {/* Solid Opaque Top Status Bar (no Binary/Linear labels) */}
-                <div className="flex items-center justify-between gap-2 border-b border-[#85A3B2]/25 bg-[#1E3442] px-4 py-2.5 text-xs">
-                  <div className="flex items-center gap-2 font-semibold text-[#E9D8C8]">
-                    <Zap className="h-3.5 w-3.5 text-[#FF5C8D]" />
+              <div className="absolute right-0 mt-2.5 z-[110] w-full min-w-[320px] sm:w-[480px] overflow-hidden rounded-3xl bg-[#220C12] shadow-[0_28px_70px_rgba(0,0,0,0.98)] ring-1 ring-[#430102]">
+                {/* Solid Top Status Strip */}
+                <div className="flex items-center justify-between gap-2 bg-[#430102] px-4 py-2.5 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#EBE0C2]">
+                    <Zap className="h-3.5 w-3.5 text-[#EBE0C2]" />
                     <span>Instant Prefix Search</span>
                   </div>
 
                   {searchQuery.trim().length > 0 && searchResult ? (
-                    <span className="rounded-full bg-[#732553] border border-[#FF5C8D]/40 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#E9D8C8]">
+                    <span className="rounded-full bg-[#220C12] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#EBE0C2]">
                       {searchResult.executionTimeMs.toFixed(2)} ms •{" "}
                       {searchResult.totalMatches.toLocaleString()} hasil
                     </span>
                   ) : (
-                    <span className="font-mono text-[11px] text-[#85A3B2]">
+                    <span className="font-mono text-[11px] text-[#EBE0C2]/75">
                       Trie Index Ready
                     </span>
                   )}
                 </div>
 
-                {/* Solid Background Results List */}
-                <div className="max-h-[390px] overflow-y-auto bg-[#142030] p-2.5">
+                {/* Solid Results Container */}
+                <div className="max-h-[390px] overflow-y-auto bg-[#220C12] p-2.5">
                   {!searchQuery.trim() ? (
                     <div className="px-3 py-5 text-center">
-                      <p className="text-xs font-bold text-[#E9D8C8]">
+                      <p className="text-xs font-bold text-[#EBE0C2]">
                         Cari dari 24.000+ lagu &amp; artis Spotify
                       </p>
-                      <p className="mt-1 text-[11px] text-[#85A3B2]">
+                      <p className="mt-1 text-[11px] text-[#EBE0C2]/65">
                         Klik salah satu lagu untuk melihat detail lengkap, memutar
                         preview, atau membuka di Spotify.
                       </p>
@@ -242,7 +241,7 @@ export function Navbar({
                             key={sample}
                             type="button"
                             onClick={() => onSearchChange(sample)}
-                            className="rounded-full border border-[#85A3B2]/30 bg-[#1E3442] px-3 py-1 text-xs font-semibold text-[#E9D8C8] transition-colors hover:border-[#FF5C8D] hover:bg-[#732553]"
+                            className="rounded-full bg-[#000000] px-3 py-1 text-xs font-semibold text-[#EBE0C2] transition-colors hover:bg-[#430102]"
                           >
                             {sample}
                           </button>
@@ -250,8 +249,8 @@ export function Navbar({
                       </div>
                     </div>
                   ) : isSearching ? (
-                    <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#85A3B2]">
-                      <Activity className="h-4 w-4 animate-spin text-[#FF5C8D]" />
+                    <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#EBE0C2]/75">
+                      <Activity className="h-4 w-4 animate-spin text-[#EBE0C2]" />
                       Mencari lagu...
                     </div>
                   ) : searchResult && searchResult.matches.length > 0 ? (
@@ -265,7 +264,7 @@ export function Navbar({
                               onOpenSongDetail(song);
                               setDropdownOpen(false);
                             }}
-                            className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-transparent bg-[#1E3442]/65 p-2 transition-all hover:border-[#FF5C8D]/50 hover:bg-[#1E3442]"
+                            className="group flex cursor-pointer items-center gap-3 rounded-2xl bg-[#000000]/55 p-2 transition-colors hover:bg-[#430102]"
                           >
                             <button
                               type="button"
@@ -274,7 +273,7 @@ export function Navbar({
                                 onPlaySong(song);
                               }}
                               aria-label={`Play ${song.name}`}
-                              className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#142030] border border-[#85A3B2]/25"
+                              className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#000000]"
                             >
                               {song.img && (
                                 <img
@@ -284,16 +283,16 @@ export function Navbar({
                                   loading="lazy"
                                 />
                               )}
-                              <span className="absolute inset-0 flex items-center justify-center bg-[#142030]/75 opacity-0 transition-opacity group-hover:opacity-100">
-                                <Play className="h-4 w-4 fill-[#FF5C8D] text-[#FF5C8D]" />
+                              <span className="absolute inset-0 flex items-center justify-center bg-[#000000]/75 opacity-0 transition-opacity group-hover:opacity-100">
+                                <Play className="h-4 w-4 fill-[#EBE0C2] text-[#EBE0C2]" />
                               </span>
                             </button>
 
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-bold text-[#E9D8C8] group-hover:text-white">
+                              <p className="truncate text-sm font-bold text-[#EBE0C2]">
                                 {song.name}
                               </p>
-                              <p className="truncate text-xs text-[#85A3B2]">
+                              <p className="truncate text-xs text-[#EBE0C2]/65">
                                 {song.artist}
                               </p>
                             </div>
@@ -310,15 +309,15 @@ export function Navbar({
                                     ? `Hapus ${song.name} dari favorit`
                                     : `Simpan ${song.name} ke favorit`
                                 }
-                                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                                className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
                                   fav
-                                    ? "border-[#FF5C8D] bg-[#FF5C8D] text-[#142030]"
-                                    : "border-[#85A3B2]/30 bg-[#142030] text-[#85A3B2] hover:border-[#FF5C8D] hover:text-[#FF5C8D]"
+                                    ? "bg-[#EBE0C2] text-[#430102]"
+                                    : "bg-[#220C12] text-[#EBE0C2]/75 hover:bg-[#EBE0C2] hover:text-[#000000]"
                                 }`}
                               >
                                 <Heart
                                   className={`h-3.5 w-3.5 ${
-                                    fav ? "fill-[#142030]" : ""
+                                    fav ? "fill-[#430102]" : ""
                                   }`}
                                 />
                               </button>
@@ -329,7 +328,7 @@ export function Navbar({
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
                                 title="Buka di Spotify"
-                                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#85A3B2]/30 bg-[#142030] text-[#E9D8C8] transition-all hover:border-[#FF5C8D] hover:bg-[#732553] hover:text-white"
+                                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#220C12] text-[#EBE0C2] transition-all hover:bg-[#EBE0C2] hover:text-[#000000]"
                               >
                                 <SpotifyIcon className="h-4 w-4" />
                               </a>
@@ -339,7 +338,7 @@ export function Navbar({
                       })}
                     </div>
                   ) : (
-                    <div className="py-8 text-center text-xs text-[#85A3B2]">
+                    <div className="py-8 text-center text-xs text-[#EBE0C2]/65">
                       Tidak ada lagu yang cocok untuk &ldquo;{searchQuery}&rdquo;.
                     </div>
                   )}
@@ -352,34 +351,34 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onTabChange("favorites")}
-            className={`hidden sm:inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold transition-all hover:scale-[1.03] active:scale-[0.98] ${
+            className={`hidden sm:inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-extrabold transition-all hover:scale-[1.03] active:scale-[0.98] ${
               activeTab === "favorites"
-                ? "bg-[#E9D8C8] text-[#142030] shadow-siesta-glow"
-                : "bg-[#FF5C8D] text-[#142030] shadow-strawberry-glow"
+                ? "bg-[#EBE0C2] text-[#000000]"
+                : "bg-[#430102] text-[#EBE0C2] hover:bg-[#EBE0C2] hover:text-[#000000]"
             }`}
           >
             <Heart
               className={`h-3.5 w-3.5 ${
-                favoriteCount > 0 ? "fill-[#142030]" : ""
+                favoriteCount > 0 ? "fill-current" : ""
               }`}
             />
             <span>Favorites</span>
-            <span className="rounded-full bg-[#142030]/18 px-1.5 py-0.5 font-mono text-[10px]">
+            <span className="rounded-full bg-[#000000]/25 px-1.5 py-0.5 font-mono text-[10px]">
               {favoriteCount}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Tabs (Discover & Favorites only) */}
-      <div className="flex items-center gap-2 border-t border-[#85A3B2]/15 bg-[#142030] px-4 py-2 md:hidden">
+      {/* Mobile Navigation Tabs */}
+      <div className="flex items-center gap-2 bg-[#000000] px-4 pb-2.5 md:hidden">
         <button
           type="button"
           onClick={() => onTabChange("discover")}
           className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
             activeTab === "discover"
-              ? "bg-[#FF5C8D] text-[#142030]"
-              : "bg-[#1E3442] text-[#E9D8C8]"
+              ? "bg-[#EBE0C2] text-[#000000]"
+              : "bg-[#220C12] text-[#EBE0C2]"
           }`}
         >
           <Compass className="h-3.5 w-3.5" />
@@ -390,8 +389,8 @@ export function Navbar({
           onClick={() => onTabChange("favorites")}
           className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
             activeTab === "favorites"
-              ? "bg-[#FF5C8D] text-[#142030]"
-              : "bg-[#1E3442] text-[#E9D8C8]"
+              ? "bg-[#EBE0C2] text-[#000000]"
+              : "bg-[#220C12] text-[#EBE0C2]"
           }`}
         >
           <Heart className="h-3.5 w-3.5" />
