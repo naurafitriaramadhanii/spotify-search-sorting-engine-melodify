@@ -13,6 +13,8 @@
 # raw large datasets (re-generated into public/data via npm run preprocess)
 Music.csv
 Music.csv.zip
+Music_enriched.csv
+Music_enriched.csv.zip
 
 # misc
 .DS_Store

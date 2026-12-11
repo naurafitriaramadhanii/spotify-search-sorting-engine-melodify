@@ -35,13 +35,24 @@ const SQRT_5 = Math.sqrt(5);
 
 export type AudioVector5D = [number, number, number, number, number];
 
+export function hasCompleteAudioFeatures(song: Song): boolean {
+  return (
+    song.danceability !== null &&
+    song.energy !== null &&
+    song.valence !== null &&
+    song.acousticness !== null &&
+    song.loudness !== null
+  );
+}
+
 export function extractFeatureVector(song: Song): AudioVector5D {
-  const loudnessNorm = Math.min(1, Math.max(0, (song.loudness + 60) / 60));
+  const loudness = song.loudness ?? -10;
+  const loudnessNorm = Math.min(1, Math.max(0, (loudness + 60) / 60));
   return [
-    song.danceability,
-    song.energy,
-    song.valence,
-    song.acousticness,
+    song.danceability ?? 0.5,
+    song.energy ?? 0.5,
+    song.valence ?? 0.5,
+    song.acousticness ?? 0.5,
     loudnessNorm,
   ];
 }
@@ -648,6 +659,7 @@ export function generateSmartPlaylistGraph(
   for (let i = 0; i < songs.length; i++) {
     const candidate = songs[i];
     if (candidate.idx === seedSong.idx) continue;
+    if (!hasCompleteAudioFeatures(candidate)) continue;
     const vec = extractFeatureVector(candidate);
     const { weight } = computeAudioDistance(seedVec, vec, metric);
     candidateHeap.offer(i, weight);

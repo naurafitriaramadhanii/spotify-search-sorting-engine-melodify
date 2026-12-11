@@ -8,6 +8,8 @@ export type AudioFeatureKey =
   | "instrumentalness"
   | "liveness";
 
+export type SortFieldKey = "popularity" | "year" | AudioFeatureKey;
+
 export type SortDirection = "asc" | "desc";
 export type SortAlgorithmType = "merge" | "quick";
 export type SearchAlgorithmType = "trie" | "binary" | "linear";
@@ -21,51 +23,94 @@ export interface Song {
   spotify_id: string;
   /** Track title */
   name: string;
-  /** Primary artist name */
+  /** Primary artist name (empty string if missing in CSV) */
   artist: string;
-  /** Full Spotify album art URL (https://i.scdn.co/image/...) */
+  /** Album name (empty string if missing in CSV) */
+  album: string;
+  /** Full Spotify album art URL (https://i.scdn.co/image/...) or empty string */
   img: string;
   /** Full Spotify 30s MP3 preview URL (https://p.scdn.co/mp3-preview/...) or empty string */
   preview: string;
-  /** Numeric Spotify audio features */
-  danceability: number;
-  energy: number;
-  loudness: number;
-  speechiness: number;
-  acousticness: number;
-  instrumentalness: number;
-  liveness: number;
-  valence: number;
+  /** Spotify dataset popularity score (0..100) or null if missing */
+  popularity: number | null;
+  /** Track duration in milliseconds or null if missing */
+  duration_ms: number | null;
+  /** Numeric release year (e.g. 2020) or null if missing */
+  year: number | null;
+  /** Raw ISO release_date string (e.g. "2020-09-04") or empty string */
+  release_date: string;
+  /** Parsed numeric YYYYMMDD key for accurate chronological sorting (null if missing) */
+  releaseDateNum: number | null;
+  /** Numeric Spotify audio features (null if missing / sentinel -1.0 in raw CSV) */
+  danceability: number | null;
+  energy: number | null;
+  loudness: number | null;
+  speechiness: number | null;
+  acousticness: number | null;
+  instrumentalness: number | null;
+  liveness: number | null;
+  valence: number | null;
 }
 
 /**
  * Compact tuple representation stored in public/data/tracks.min.json
- * to minimize bundle & network payload for Vercel deployment.
- * [spotify_id, name, artist, imgHash, previewHash, danceability, energy, loudness, speechiness, acousticness, instrumentalness, liveness, valence]
+ * with dictionary-indexed artist & album tables to keep all 65,795 tracks
+ * fast and lightweight for Vercel CDN + client-side Web Worker loading.
+ *
+ * [
+ *   spotify_id,
+ *   name,
+ *   artistIdx,        // index in payload.artists (-1 if missing)
+ *   albumIdx,         // index in payload.albums (-1 if missing, -2 if identical to name)
+ *   imgHash,          // stripped https://i.scdn.co/image/ prefix ("" if missing)
+ *   previewHash,      // stripped preview prefix/suffix ("" if missing)
+ *   danceability,     // number | null
+ *   energy,           // number | null
+ *   loudness,         // number | null
+ *   speechiness,      // number | null
+ *   acousticness,     // number | null
+ *   instrumentalness, // number | null
+ *   liveness,         // number | null
+ *   valence,          // number | null
+ *   popularity,       // number | null
+ *   duration_ms,      // number | null
+ *   year,             // number | null
+ *   release_date      // "YYYY-MM-DD" or ""
+ * ]
  */
 export type CompactTrackTuple = [
   string,
   string,
+  number,
+  number,
   string,
   string,
-  string,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  string
 ];
 
 export interface DatasetMeta {
   sourceFile: string;
   sourceRows: number;
-  validRows: number;
   exportedCount: number;
+  uniqueArtists: number;
+  uniqueAlbums: number;
+  multiTrackAlbums: number;
   withPreviewCount: number;
   withCoverCount: number;
+  withPopularityCount: number;
+  minYear: number | null;
+  maxYear: number | null;
   imgPrefix: string;
   previewPrefix: string;
   previewSuffix: string;
@@ -75,7 +120,56 @@ export interface DatasetMeta {
 
 export interface CompactDatasetPayload {
   meta: DatasetMeta;
+  artists: string[];
+  albums: string[];
   tracks: CompactTrackTuple[];
+}
+
+export interface YearFilterRange {
+  minYear: number | null;
+  maxYear: number | null;
+  label: string;
+}
+
+export interface PopularityBucket {
+  label: string;
+  min: number;
+  max: number;
+  count: number;
+  percentage: number;
+}
+
+export interface PopularityInsights {
+  totalWithScore: number;
+  averagePopularity: number;
+  highestPopularity: number;
+  lowestPopularity: number;
+  medianPopularity: number;
+  buckets: PopularityBucket[];
+  tierCounts: {
+    high: number; // 70 - 100
+    medium: number; // 40 - 69
+    low: number; // 0 - 39
+  };
+  topSongs: Song[];
+}
+
+export type AlbumSortKey = "tracks" | "popularity" | "newest" | "oldest";
+
+export interface AlbumSummary {
+  id: string;
+  album: string;
+  artist: string;
+  img: string;
+  trackCount: number;
+  year: number | null;
+  releaseDate: string;
+  avgPopularity: number | null;
+  maxPopularity: number | null;
+}
+
+export interface AlbumDetailData extends AlbumSummary {
+  tracks: Song[];
 }
 
 export interface SearchResult {
@@ -91,7 +185,7 @@ export interface SearchResult {
 
 export interface SortMetrics {
   algorithm: SortAlgorithmType;
-  feature: AudioFeatureKey;
+  feature: SortFieldKey;
   direction: SortDirection;
   itemCount: number;
   comparisons: number;
@@ -107,11 +201,8 @@ export interface SortResult {
 export interface GraphNodeData {
   song: Song;
   step: number;
-  /** Cumulative distance from seed song */
   cumulativeDistance: number;
-  /** Similarity score (0..100%) to the previous node in the playlist */
   transitionSimilarity: number;
-  /** 2D layout position normalized [0..1] for interactive SVG visualization */
   x: number;
   y: number;
 }
@@ -119,11 +210,8 @@ export interface GraphNodeData {
 export interface GraphEdgeData {
   fromIdx: number;
   toIdx: number;
-  /** Edge weight: Euclidean distance or Cosine distance (lower = more similar) */
   weight: number;
-  /** Human-readable similarity percentage (0..100) */
   similarity: number;
-  /** Whether this edge is part of the selected Smart Playlist path */
   inPlaylistPath: boolean;
 }
 
@@ -168,7 +256,7 @@ export interface BenchmarkReport {
     linearComparisons: number;
   };
   sort: {
-    feature: AudioFeatureKey;
+    feature: SortFieldKey;
     mergeMs: number;
     mergeComparisons: number;
     quickMs: number;
@@ -195,7 +283,7 @@ export const AUDIO_FEATURE_META: Record<
     max: number;
     unit: string;
     accentColor: string;
-    formatValue: (v: number) => string;
+    formatValue: (v: number | null) => string;
   }
 > = {
   danceability: {
@@ -206,7 +294,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
   energy: {
     label: "Energy",
@@ -216,7 +304,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
   valence: {
     label: "Valence",
@@ -226,7 +314,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
   loudness: {
     label: "Loudness",
@@ -236,7 +324,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 0,
     unit: " dB",
     accentColor: "#430102",
-    formatValue: (v) => `${v.toFixed(1)} dB`,
+    formatValue: (v) => (v === null ? "—" : `${v.toFixed(1)} dB`),
   },
   acousticness: {
     label: "Acousticness",
@@ -246,7 +334,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
   speechiness: {
     label: "Speechiness",
@@ -256,7 +344,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
   instrumentalness: {
     label: "Instrumentalness",
@@ -266,7 +354,7 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
   liveness: {
     label: "Liveness",
@@ -276,11 +364,104 @@ export const AUDIO_FEATURE_META: Record<
     max: 1,
     unit: "",
     accentColor: "#EBE0C2",
-    formatValue: (v) => v.toFixed(2),
+    formatValue: (v) => (v === null ? "—" : v.toFixed(2)),
   },
 };
 
-export const SORT_FEATURES: AudioFeatureKey[] = [
+export const SORT_FIELD_META: Record<
+  SortFieldKey,
+  {
+    label: string;
+    shortLabel: string;
+    description: string;
+    descLabel: string;
+    ascLabel: string;
+    formatSongValue: (song: Song) => string;
+  }
+> = {
+  popularity: {
+    label: "Popularity",
+    shortLabel: "Pop",
+    description: "Skor popularitas lagu dari dataset Music_enriched.csv (0 – 100)",
+    descLabel: "Highest → Lowest",
+    ascLabel: "Lowest → Highest",
+    formatSongValue: (s) => (s.popularity === null ? "—" : `Pop ${s.popularity}`),
+  },
+  year: {
+    label: "Release Year",
+    shortLabel: "Year",
+    description: "Urutan kronologis berdasarkan tanggal rilis & tahun rilis lagu",
+    descLabel: "Newest → Oldest",
+    ascLabel: "Oldest → Newest",
+    formatSongValue: (s) => (s.year === null ? "—" : String(s.year)),
+  },
+  danceability: {
+    label: AUDIO_FEATURE_META.danceability.label,
+    shortLabel: AUDIO_FEATURE_META.danceability.shortLabel,
+    description: AUDIO_FEATURE_META.danceability.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.danceability.formatValue(s.danceability),
+  },
+  energy: {
+    label: AUDIO_FEATURE_META.energy.label,
+    shortLabel: AUDIO_FEATURE_META.energy.shortLabel,
+    description: AUDIO_FEATURE_META.energy.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.energy.formatValue(s.energy),
+  },
+  valence: {
+    label: AUDIO_FEATURE_META.valence.label,
+    shortLabel: AUDIO_FEATURE_META.valence.shortLabel,
+    description: AUDIO_FEATURE_META.valence.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.valence.formatValue(s.valence),
+  },
+  loudness: {
+    label: AUDIO_FEATURE_META.loudness.label,
+    shortLabel: AUDIO_FEATURE_META.loudness.shortLabel,
+    description: AUDIO_FEATURE_META.loudness.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.loudness.formatValue(s.loudness),
+  },
+  acousticness: {
+    label: AUDIO_FEATURE_META.acousticness.label,
+    shortLabel: AUDIO_FEATURE_META.acousticness.shortLabel,
+    description: AUDIO_FEATURE_META.acousticness.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.acousticness.formatValue(s.acousticness),
+  },
+  speechiness: {
+    label: AUDIO_FEATURE_META.speechiness.label,
+    shortLabel: AUDIO_FEATURE_META.speechiness.shortLabel,
+    description: AUDIO_FEATURE_META.speechiness.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.speechiness.formatValue(s.speechiness),
+  },
+  instrumentalness: {
+    label: AUDIO_FEATURE_META.instrumentalness.label,
+    shortLabel: AUDIO_FEATURE_META.instrumentalness.shortLabel,
+    description: AUDIO_FEATURE_META.instrumentalness.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.instrumentalness.formatValue(s.instrumentalness),
+  },
+  liveness: {
+    label: AUDIO_FEATURE_META.liveness.label,
+    shortLabel: AUDIO_FEATURE_META.liveness.shortLabel,
+    description: AUDIO_FEATURE_META.liveness.description,
+    descLabel: "High → Low",
+    ascLabel: "Low → High",
+    formatSongValue: (s) => AUDIO_FEATURE_META.liveness.formatValue(s.liveness),
+  },
+};
+
+export const AUDIO_FEATURES: AudioFeatureKey[] = [
   "danceability",
   "energy",
   "valence",
@@ -289,4 +470,10 @@ export const SORT_FEATURES: AudioFeatureKey[] = [
   "speechiness",
   "instrumentalness",
   "liveness",
+];
+
+export const SORT_FIELDS: SortFieldKey[] = [
+  "popularity",
+  "year",
+  ...AUDIO_FEATURES,
 ];

@@ -5,18 +5,34 @@ import type { Song } from "@/types/music";
 
 const STORAGE_KEY = "melodify_favorites_v1";
 
+function getTrackKey(song: Pick<Song, "spotify_id" | "idx" | "name" | "artist">): string {
+  if (song.spotify_id && song.spotify_id.trim().length > 0) {
+    return song.spotify_id.trim();
+  }
+  return `track:${song.idx}:${song.name.toLowerCase()}:${song.artist.toLowerCase()}`;
+}
+
 export function useFavorites() {
   const [favorites, setFavorites] = useState<Song[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
-  // Load persisted favorites from localStorage on client mount
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Song[];
         if (Array.isArray(parsed)) {
-          setFavorites(parsed);
+          // Ensure legacy saved favorites safely have newly added enriched fields defaulted
+          const normalized = parsed.map((item) => ({
+            ...item,
+            album: item.album ?? "",
+            popularity: item.popularity ?? null,
+            duration_ms: item.duration_ms ?? null,
+            year: item.year ?? null,
+            release_date: item.release_date ?? "",
+            releaseDateNum: item.releaseDateNum ?? null,
+          }));
+          setFavorites(normalized);
         }
       }
     } catch {
@@ -26,7 +42,6 @@ export function useFavorites() {
     }
   }, []);
 
-  // Persist changes to localStorage
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -36,27 +51,28 @@ export function useFavorites() {
     }
   }, [favorites, hydrated]);
 
-  const favoriteIdSet = useMemo(() => {
+  const favoriteKeySet = useMemo(() => {
     const set = new Set<string>();
     for (let i = 0; i < favorites.length; i++) {
-      set.add(favorites[i].spotify_id);
+      set.add(getTrackKey(favorites[i]));
     }
     return set;
   }, [favorites]);
 
   const isFavorite = useCallback(
-    (song: Pick<Song, "spotify_id">): boolean =>
-      favoriteIdSet.has(song.spotify_id),
-    [favoriteIdSet]
+    (song: Pick<Song, "spotify_id" | "idx" | "name" | "artist">): boolean =>
+      favoriteKeySet.has(getTrackKey(song)),
+    [favoriteKeySet]
   );
 
   const toggleFavorite = useCallback((song: Song): boolean => {
+    const targetKey = getTrackKey(song);
     let added = false;
     setFavorites((prev) => {
-      const exists = prev.some((item) => item.spotify_id === song.spotify_id);
+      const exists = prev.some((item) => getTrackKey(item) === targetKey);
       if (exists) {
         added = false;
-        return prev.filter((item) => item.spotify_id !== song.spotify_id);
+        return prev.filter((item) => getTrackKey(item) !== targetKey);
       }
       added = true;
       return [song, ...prev];

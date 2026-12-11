@@ -128,7 +128,7 @@ export function PlaylistQueueDrawer({
                 </button>
 
                 <img
-                  src={song.img}
+                  src={song.img || "/images/vinyl-logo.png"}
                   alt={song.name}
                   className="h-10 w-10 shrink-0 rounded-xl object-cover bg-[#000000]"
                 />
@@ -138,7 +138,8 @@ export function PlaylistQueueDrawer({
                     {song.name}
                   </p>
                   <p className="truncate text-xs text-[#EBE0C2]/65">
-                    {song.artist}
+                    {song.artist || "Unknown Artist"}
+                    {song.popularity !== null ? ` • Pop ${song.popularity}` : ""}
                   </p>
                 </div>
 

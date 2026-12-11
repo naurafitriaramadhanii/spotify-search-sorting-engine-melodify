@@ -25,8 +25,10 @@ export function HeroSection({
   onPlaySong,
   onOpenSongDetail,
 }: HeroSectionProps) {
-  const showcaseTracks = featuredSongs.slice(0, 3);
-  const heroTrack = showcaseTracks[0] ?? featuredPlaylist?.graph.seedSong ?? null;
+  // Prefer spotlight tracks that have real cover art so the hero showcase always pops
+  const showcaseTracks = featuredSongs.filter((s) => Boolean(s.img)).slice(0, 3);
+  const heroTrack =
+    showcaseTracks[0] ?? featuredPlaylist?.graph.seedSong ?? featuredSongs[0] ?? null;
 
   return (
     <section className="relative overflow-hidden rounded-[2rem] bg-[#220C12] p-6 sm:p-10 lg:p-12 shadow-panel">

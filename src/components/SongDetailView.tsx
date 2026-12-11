@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Heart,
   Music,
-  Music2,
   Pause,
   Play,
   Sparkles,
@@ -23,7 +22,7 @@ import {
 } from "@/lib/spotify";
 import {
   AUDIO_FEATURE_META,
-  SORT_FEATURES,
+  AUDIO_FEATURES,
   type AudioFeatureKey,
   type Song,
 } from "@/types/music";
@@ -40,39 +39,48 @@ interface SongDetailViewProps {
   onSeek: (seconds: number) => void;
   onToggleFavorite: (song: Song) => void;
   onBuildPlaylistFromSong: (song: Song) => void;
+  onOpenAlbum?: (albumId: string) => void;
 }
 
 function classifySongMood(song: Song): {
   primaryGenre: string;
   tags: string[];
 } {
+  const sp = song.speechiness ?? 0;
+  const ins = song.instrumentalness ?? 0;
+  const ac = song.acousticness ?? 0;
+  const en = song.energy ?? 0.5;
+  const da = song.danceability ?? 0.5;
+  const va = song.valence ?? 0.5;
+  const liv = song.liveness ?? 0;
+
   let primaryGenre = "Pop & Contemporary";
-  if (song.speechiness >= 0.25) {
+  if (sp >= 0.25) {
     primaryGenre = "Hip-Hop & Rap";
-  } else if (song.instrumentalness >= 0.5) {
+  } else if (ins >= 0.5) {
     primaryGenre = "Instrumental & Score";
-  } else if (song.acousticness >= 0.65 && song.energy < 0.55) {
+  } else if (ac >= 0.65 && en < 0.55) {
     primaryGenre = "Acoustic & Chill";
-  } else if (song.energy >= 0.78 && song.danceability >= 0.68) {
+  } else if (en >= 0.78 && da >= 0.68) {
     primaryGenre = "Electronic Dance";
-  } else if (song.energy >= 0.78 && song.valence < 0.45) {
+  } else if (en >= 0.78 && va < 0.45) {
     primaryGenre = "Dark Alt / Rock";
-  } else if (song.valence >= 0.72 && song.danceability >= 0.65) {
+  } else if (va >= 0.72 && da >= 0.65) {
     primaryGenre = "Upbeat Groove";
-  } else if (song.valence <= 0.35 && song.energy <= 0.55) {
+  } else if (va <= 0.35 && en <= 0.55) {
     primaryGenre = "Melancholic Indie";
   }
 
   const tags: string[] = [];
-  if (song.energy >= 0.72) tags.push("High Energy");
-  else if (song.energy <= 0.4) tags.push("Mellow");
+  if (en >= 0.72) tags.push("High Energy");
+  else if (en <= 0.4) tags.push("Mellow");
 
-  if (song.danceability >= 0.7) tags.push("Danceable");
-  if (song.valence >= 0.68) tags.push("Feel-Good");
-  else if (song.valence <= 0.35) tags.push("Moody");
+  if (da >= 0.7) tags.push("Danceable");
+  if (va >= 0.68) tags.push("Feel-Good");
+  else if (va <= 0.35) tags.push("Moody");
 
-  if (song.acousticness >= 0.55) tags.push("Acoustic");
-  if (song.liveness >= 0.4) tags.push("Live Feel");
+  if (ac >= 0.55) tags.push("Acoustic");
+  if (liv >= 0.4) tags.push("Live Feel");
   if (tags.length === 0) tags.push("Balanced Vibe");
 
   return { primaryGenre, tags: tags.slice(0, 3) };
@@ -81,13 +89,14 @@ function classifySongMood(song: Song): {
 function generateWaveformBars(song: Song): number[] {
   const count = 64;
   const bars: number[] = new Array(count);
+  const seedStr = song.spotify_id || song.name;
   let seed = 0;
-  for (let i = 0; i < song.spotify_id.length; i++) {
-    seed = (seed * 31 + song.spotify_id.charCodeAt(i)) % 9973;
+  for (let i = 0; i < seedStr.length; i++) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) % 9973;
   }
 
-  const energyFloor = 0.22 + song.energy * 0.25;
-  const peakScale = 0.45 + song.danceability * 0.35;
+  const energyFloor = 0.22 + (song.energy ?? 0.5) * 0.25;
+  const peakScale = 0.45 + (song.danceability ?? 0.5) * 0.35;
 
   for (let i = 0; i < count; i++) {
     seed = (seed * 16807) % 2147483647;
@@ -111,6 +120,14 @@ function formatTime(sec: number): string {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
+function formatDurationMs(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms) || ms <= 0) return "—";
+  const totalSec = Math.floor(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
 export function SongDetailView({
   song,
   isCurrentTrack,
@@ -123,22 +140,29 @@ export function SongDetailView({
   onSeek,
   onToggleFavorite,
   onBuildPlaylistFromSong,
+  onOpenAlbum,
 }: SongDetailViewProps) {
   const [copied, setCopied] = useState(false);
 
   const mood = useMemo(() => classifySongMood(song), [song]);
   const waveformBars = useMemo(() => generateWaveformBars(song), [song]);
 
+  const artistDisplay = song.artist || "Unknown Artist";
+  const albumId =
+    song.album.trim()
+      ? `${song.album.trim().toLowerCase()}||${artistDisplay.toLowerCase()}`
+      : null;
+
   const spotifyWebUrl = getSpotifyTrackUrl(song);
   const spotifyAppUri = song.spotify_id
     ? getSpotifyTrackUri(song.spotify_id)
     : null;
-  const encodedQuery = encodeURIComponent(`${song.artist} ${song.name}`);
+  const encodedQuery = encodeURIComponent(`${artistDisplay} ${song.name}`);
   const appleMusicUrl = `https://music.apple.com/us/search?term=${encodedQuery}`;
   const youtubeUrl = `https://www.youtube.com/results?search_query=${encodedQuery}`;
   const tiktokUrl = `https://www.tiktok.com/search?q=${encodedQuery}`;
 
-  const creditText = `Song: ${song.artist} - ${song.name}\nListen on Spotify: ${spotifyWebUrl}\nDiscovered via Melodify Spotify Explorer`;
+  const creditText = `Song: ${artistDisplay} - ${song.name}\nListen on Spotify: ${spotifyWebUrl}\nDiscovered via Melodify Spotify Explorer`;
 
   const handleCopyCredit = async () => {
     try {
@@ -168,8 +192,9 @@ export function SongDetailView({
 
   const getNormalizedFeaturePercent = (
     key: AudioFeatureKey,
-    val: number
+    val: number | null
   ): number => {
+    if (val === null) return 0;
     if (key === "loudness") {
       return Math.round(Math.min(100, Math.max(0, ((val + 60) / 60) * 100)));
     }
@@ -213,27 +238,21 @@ export function SongDetailView({
         </div>
 
         <span className="font-mono text-[11px] text-[#EBE0C2]/60">
-          ID: <code className="text-[#EBE0C2]">{song.spotify_id}</code>
+          ID: <code className="text-[#EBE0C2]">{song.spotify_id || "—"}</code>
         </span>
       </div>
 
-      {/* Main Flat Solid Detail Hero (Damask #220C12 surface, zero gradients) */}
+      {/* Main Flat Solid Detail Hero */}
       <div className="rounded-[2rem] bg-[#220C12] p-6 sm:p-8 lg:p-10 shadow-panel">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* LEFT COLUMN: Large Square Album Cover */}
           <div className="lg:col-span-3 flex justify-center lg:justify-start">
             <div className="relative aspect-square w-56 sm:w-64 lg:w-full max-w-[270px] overflow-hidden rounded-2xl bg-[#000000] shadow-popup">
-              {song.img ? (
-                <img
-                  src={song.img}
-                  alt={`${song.name} by ${song.artist}`}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center">
-                  <Music2 className="h-14 w-14 text-[#EBE0C2]/40" />
-                </div>
-              )}
+              <img
+                src={song.img || "/images/vinyl-logo.png"}
+                alt={`${song.name} by ${artistDisplay}`}
+                className="h-full w-full object-cover"
+              />
             </div>
           </div>
 
@@ -246,12 +265,28 @@ export function SongDetailView({
               <span className="font-bold text-[#EBE0C2]">
                 {mood.primaryGenre}
               </span>
-              <span>•</span>
-              <span>Loudness {song.loudness.toFixed(1)} dB</span>
-              <span>•</span>
-              <span>
-                {song.preview ? "30s MP3 Preview" : "30s Vibe Preview"}
-              </span>
+              {song.release_date && (
+                <>
+                  <span>•</span>
+                  <span>{song.release_date}</span>
+                </>
+              )}
+              {song.duration_ms && (
+                <>
+                  <span>•</span>
+                  <span className="font-mono">
+                    {formatDurationMs(song.duration_ms)}
+                  </span>
+                </>
+              )}
+              {song.popularity !== null && (
+                <>
+                  <span>•</span>
+                  <span className="rounded-full bg-[#EBE0C2] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#000000]">
+                    Popularity {song.popularity}/100
+                  </span>
+                </>
+              )}
             </div>
 
             <h1 className="font-brand text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-[1.08] tracking-tight text-[#EBE0C2]">
@@ -261,12 +296,23 @@ export function SongDetailView({
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#430102] text-xs font-extrabold text-[#EBE0C2]">
-                  {song.artist.charAt(0).toUpperCase()}
+                  {artistDisplay.charAt(0).toUpperCase()}
                 </span>
                 <span className="text-base font-bold text-[#EBE0C2]">
-                  {song.artist}
+                  {artistDisplay}
                 </span>
               </div>
+
+              {song.album && albumId && onOpenAlbum && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAlbum(albumId)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#430102] px-3 py-1 text-xs font-bold text-[#EBE0C2] transition-colors hover:bg-[#EBE0C2] hover:text-[#000000]"
+                >
+                  <Disc3 className="h-3.5 w-3.5" />
+                  Album: {song.album}
+                </button>
+              )}
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {mood.tags.map((tag) => (
@@ -288,7 +334,7 @@ export function SongDetailView({
                 aria-label={
                   isCurrentTrack && isPlaying ? "Pause preview" : "Play preview"
                 }
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform hover:scale-105 active:scale-95"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-play-glow transition-transform hover:scale-105 active:scale-95"
               >
                 {isCurrentTrack && isPlaying ? (
                   <Pause className="h-5 w-5 fill-[#000000]" />
@@ -344,7 +390,7 @@ export function SongDetailView({
               </button>
             </div>
 
-            {/* Interactive Flat Audio Waveform Preview Bar */}
+            {/* Interactive Audio Waveform Preview Bar */}
             <div className="pt-2 space-y-2">
               <div
                 className="flex h-16 w-full items-center gap-[3px] rounded-2xl bg-[#000000]/75 px-3 py-2 cursor-pointer"
@@ -494,7 +540,6 @@ export function SongDetailView({
 
       {/* BOTTOM SECTION: Left Audio Features Breakdown | Right Credit Block & Track Info */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: 8 Real Spotify Audio Features Breakdown */}
         <div className="lg:col-span-7 rounded-[28px] bg-[#220C12] p-5 sm:p-6 shadow-panel">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
             <div>
@@ -517,7 +562,7 @@ export function SongDetailView({
           </div>
 
           <div className="mt-2 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            {SORT_FEATURES.map((key) => {
+            {AUDIO_FEATURES.map((key) => {
               const info = AUDIO_FEATURE_META[key];
               const rawVal = song[key];
               const pct = getNormalizedFeaturePercent(key, rawVal);
@@ -538,7 +583,7 @@ export function SongDetailView({
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[#220C12]">
                     <div
                       className="h-full rounded-full bg-[#EBE0C2]"
-                      style={{ width: `${Math.max(4, pct)}%` }}
+                      style={{ width: `${rawVal === null ? 0 : Math.max(4, pct)}%` }}
                     />
                   </div>
                   <p className="text-[11px] leading-snug text-[#EBE0C2]/60">
@@ -550,7 +595,6 @@ export function SongDetailView({
           </div>
         </div>
 
-        {/* Right: Credit Block + Track Details Card */}
         <div className="lg:col-span-5 space-y-5">
           <div className="rounded-[28px] bg-[#220C12] p-5 sm:p-6 shadow-panel space-y-4">
             <div className="flex items-center justify-between">
@@ -576,8 +620,8 @@ export function SongDetailView({
 
             <div className="rounded-2xl bg-[#000000] p-4 font-mono text-xs leading-relaxed text-[#EBE0C2] space-y-1.5 break-all">
               <p>
-                <span className="text-[#EBE0C2]/55">Song:</span> {song.artist} -{" "}
-                {song.name}
+                <span className="text-[#EBE0C2]/55">Song:</span> {artistDisplay}{" "}
+                - {song.name}
               </p>
               <p>
                 <span className="text-[#EBE0C2]/55">Spotify:</span>{" "}
@@ -602,21 +646,27 @@ export function SongDetailView({
             </h3>
             <dl className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Album</dt>
+                <dd className="truncate max-w-[200px] font-bold text-[#EBE0C2]">
+                  {song.album || "—"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Popularity Score</dt>
+                <dd className="font-mono font-bold text-[#EBE0C2]">
+                  {song.popularity !== null ? `${song.popularity} / 100` : "—"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
+                <dt className="text-[#EBE0C2]/60">Release Date</dt>
+                <dd className="font-mono font-bold text-[#EBE0C2]">
+                  {song.release_date || song.year || "—"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
                 <dt className="text-[#EBE0C2]/60">Spotify Track ID</dt>
                 <dd className="font-mono font-bold text-[#EBE0C2]">
-                  {song.spotify_id}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
-                <dt className="text-[#EBE0C2]/60">Kategori Vibe</dt>
-                <dd className="font-bold text-[#EBE0C2]">
-                  {mood.primaryGenre}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">
-                <dt className="text-[#EBE0C2]/60">Audio Preview</dt>
-                <dd className="font-semibold text-[#EBE0C2]">
-                  {song.preview ? "Spotify MP3 30s" : "Vibe Synth 30s"}
+                  {song.spotify_id || "—"}
                 </dd>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-[#000000]/55 px-3.5 py-2.5">

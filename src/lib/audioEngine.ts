@@ -65,19 +65,24 @@ export class VibeSynthEngine {
     this.gainNode.gain.value = this.volume * 0.18;
     this.gainNode.connect(this.ctx.destination);
 
-    // Derive musical parameters directly from real audio features
+    // Derive musical parameters safely from real audio features (nullable-safe)
+    const valence = song.valence ?? 0.5;
+    const energy = song.energy ?? 0.5;
+    const danceability = song.danceability ?? 0.5;
+    const acousticness = song.acousticness ?? 0.3;
+
     const happyScale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
     const moodyScale = [220.0, 246.94, 261.63, 329.63, 349.23, 392.0, 440.0, 523.25];
-    const scale = song.valence >= 0.48 ? happyScale : moodyScale;
+    const scale = valence >= 0.48 ? happyScale : moodyScale;
 
     // Seed deterministic melodic contour from spotify_id char codes
-    const idSeed = song.spotify_id
+    const idSeed = (song.spotify_id || song.name)
       .split("")
       .reduce((acc, c) => acc + c.charCodeAt(0), 0);
     const shiftFactor = 0.88 + ((idSeed % 7) * 0.04);
 
     // Tempo derived from danceability & energy (75–138 BPM feel)
-    const stepMs = Math.round(360 - (song.energy * 115 + song.danceability * 65));
+    const stepMs = Math.round(360 - (energy * 115 + danceability * 65));
     const clampedStepMs = Math.max(150, Math.min(420, stepMs));
 
     const playNote = () => {
@@ -89,9 +94,9 @@ export class VibeSynthEngine {
 
       // Acoustic songs use warm sine/triangle; energetic electronic tracks use filtered sawtooth
       osc.type =
-        song.acousticness > 0.55
+        acousticness > 0.55
           ? "sine"
-          : song.energy > 0.68
+          : energy > 0.68
           ? "sawtooth"
           : "triangle";
 
@@ -101,7 +106,7 @@ export class VibeSynthEngine {
       osc.frequency.setValueAtTime(freq, now);
 
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(600 + song.energy * 2200, now);
+      filter.frequency.setValueAtTime(600 + energy * 2200, now);
 
       const noteDur = (clampedStepMs / 1000) * 1.15;
       env.gain.setValueAtTime(0.001, now);

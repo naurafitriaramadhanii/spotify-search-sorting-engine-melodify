@@ -82,9 +82,9 @@ export function StickyPlayer({
             className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none disabled:cursor-default group"
           >
             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#000000]">
-              {currentSong?.img ? (
+              {currentSong ? (
                 <img
-                  src={currentSong.img}
+                  src={currentSong.img || "/images/vinyl-logo.png"}
                   alt={currentSong.name}
                   className="h-full w-full object-cover"
                 />
@@ -101,7 +101,13 @@ export function StickyPlayer({
               </p>
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-[11px] text-[#EBE0C2]/65">
-                  {currentSong ? currentSong.artist : "Melodify Audio Preview"}
+                  {currentSong
+                    ? `${currentSong.artist || "Unknown Artist"}${
+                        currentSong.popularity !== null
+                          ? ` • Pop ${currentSong.popularity}`
+                          : ""
+                      }`
+                    : "Melodify Audio Preview"}
                 </p>
                 {currentSong && sourceMode !== "idle" && (
                   <span className="hidden xl:inline-flex shrink-0 rounded-full bg-[#430102] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#EBE0C2]">

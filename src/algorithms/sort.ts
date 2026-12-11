@@ -1,4 +1,4 @@
-import type { AudioFeatureKey, Song, SortDirection, SortResult } from "@/types/music";
+import type { Song, SortDirection, SortFieldKey, SortResult } from "@/types/music";
 
 /**
  * ============================================================================
@@ -8,13 +8,31 @@ import type { AudioFeatureKey, Song, SortDirection, SortResult } from "@/types/m
  * Implements two classic comparison-based O(N log N) sorting algorithms from scratch:
  *   1. Merge Sort  — Top-down divide-and-conquer, guaranteed stable O(N log N) worst-case.
  *   2. Quick Sort  — Iterative 3-way Dutch National Flag partitioning with median-of-three
- *                    pivot selection, resilient to duplicate audio feature values.
+ *                    pivot selection, resilient to duplicate values.
  *
- * Both algorithms instrument exact comparison counts, swap/merge operations, and
- * high-resolution millisecond latency for live UI display & Algo Benchmark comparisons.
+ * Supports:
+ *   - `popularity` (numeric 0..100 score from Music_enriched.csv)
+ *   - `year`       (numeric YYYYMMDD parsed from release_date / year — never alphabetical)
+ *   - All 8 numeric Spotify audio features
+ *
+ * Missing/null values are handled safely and always placed at the end regardless
+ * of ascending/descending order.
  */
 
-function compareValues(a: number, b: number, direction: SortDirection): number {
+function extractNumericSortValue(song: Song, field: SortFieldKey): number | null {
+  if (field === "popularity") return song.popularity;
+  if (field === "year") return song.releaseDateNum;
+  return song[field];
+}
+
+function compareNullableNumeric(
+  a: number | null,
+  b: number | null,
+  direction: SortDirection
+): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1; // Always place missing values at the end
+  if (b === null) return -1;
   return direction === "asc" ? a - b : b - a;
 }
 
@@ -22,31 +40,27 @@ function compareValues(a: number, b: number, direction: SortDirection): number {
  * ----------------------------------------------------------------------------
  * 1. MERGE SORT (Top-Down with Pre-Allocated Auxiliary Buffer)
  * ----------------------------------------------------------------------------
- * Time Complexity:
- *   - Best Case   : O(N log N)
- *   - Average Case: O(N log N)
- *   - Worst Case  : O(N log N)
- * Space Complexity:
- *   - O(N) auxiliary buffer (allocated once, reused across all recursion levels)
- *   - O(log N) recursion call stack
- * Stability:
- *   - Stable (preserves relative order of tracks with equal audio feature values)
+ * Time Complexity : O(N log N) Best / Average / Worst
+ * Space Complexity: O(N) auxiliary buffer + O(log N) call stack
+ * Stability       : Stable
  */
 export function mergeSortSongs(
   songs: readonly Song[],
-  feature: AudioFeatureKey,
+  feature: SortFieldKey,
   direction: SortDirection = "desc"
 ): SortResult {
   const start = performance.now();
   const n = songs.length;
 
-  // Work on a shallow copy so the original dataset array remains immutable
   const arr: Song[] = new Array(n);
+  const vals: Array<number | null> = new Array(n);
   for (let i = 0; i < n; i++) {
     arr[i] = songs[i];
+    vals[i] = extractNumericSortValue(songs[i], feature);
   }
 
-  const buffer: Song[] = new Array(n);
+  const bufSongs: Song[] = new Array(n);
+  const bufVals: Array<number | null> = new Array(n);
   let comparisons = 0;
   let merges = 0;
 
@@ -57,27 +71,39 @@ export function mergeSortSongs(
 
     while (i <= mid && j <= right) {
       comparisons++;
-      const cmp = compareValues(arr[i][feature], arr[j][feature], direction);
+      const cmp = compareNullableNumeric(vals[i], vals[j], direction);
       if (cmp <= 0) {
-        buffer[k++] = arr[i++];
+        bufSongs[k] = arr[i];
+        bufVals[k] = vals[i];
+        i++;
       } else {
-        buffer[k++] = arr[j++];
+        bufSongs[k] = arr[j];
+        bufVals[k] = vals[j];
+        j++;
       }
+      k++;
       merges++;
     }
 
     while (i <= mid) {
-      buffer[k++] = arr[i++];
+      bufSongs[k] = arr[i];
+      bufVals[k] = vals[i];
+      i++;
+      k++;
       merges++;
     }
 
     while (j <= right) {
-      buffer[k++] = arr[j++];
+      bufSongs[k] = arr[j];
+      bufVals[k] = vals[j];
+      j++;
+      k++;
       merges++;
     }
 
     for (let idx = left; idx <= right; idx++) {
-      arr[idx] = buffer[idx];
+      arr[idx] = bufSongs[idx];
+      vals[idx] = bufVals[idx];
     }
   }
 
@@ -87,9 +113,8 @@ export function mergeSortSongs(
     sortRange(left, mid);
     sortRange(mid + 1, right);
 
-    // Optimization: skip merge if subarrays are already ordered
     comparisons++;
-    if (compareValues(arr[mid][feature], arr[mid + 1][feature], direction) <= 0) {
+    if (compareNullableNumeric(vals[mid], vals[mid + 1], direction) <= 0) {
       return;
     }
 
@@ -120,32 +145,22 @@ export function mergeSortSongs(
  * ----------------------------------------------------------------------------
  * 2. QUICK SORT (Iterative 3-Way Partitioning + Median-of-Three Pivot)
  * ----------------------------------------------------------------------------
- * Why 3-Way Partitioning?
- *   Spotify audio features (especially `instrumentalness = 0.0` or rounded 3-decimal
- *   values) contain heavy key duplication. Standard 2-way Quick Sort degrades toward
- *   O(N^2) on duplicate keys, whereas Bentley-McIlroy 3-way partitioning groups equal
- *   keys in a single pass and achieves O(N) on uniform keys.
- *
- * Time Complexity:
- *   - Best Case   : O(N) on many duplicate keys / O(N log N) distinct keys
- *   - Average Case: O(N log N)
- *   - Worst Case  : O(N^2) theoretical (mitigated in practice by median-of-three pivot)
- * Space Complexity:
- *   - O(log N) explicit stack frames (always pushes larger partition first)
- * Stability:
- *   - Unstable (in-place swaps)
+ * Time Complexity : O(N log N) avg, O(N) on heavy duplicates (popularity/year!)
+ * Space Complexity: O(log N) explicit stack frames
  */
 export function quickSortSongs(
   songs: readonly Song[],
-  feature: AudioFeatureKey,
+  feature: SortFieldKey,
   direction: SortDirection = "desc"
 ): SortResult {
   const start = performance.now();
   const n = songs.length;
 
   const arr: Song[] = new Array(n);
+  const vals: Array<number | null> = new Array(n);
   for (let i = 0; i < n; i++) {
     arr[i] = songs[i];
+    vals[i] = extractNumericSortValue(songs[i], feature);
   }
 
   let comparisons = 0;
@@ -153,22 +168,25 @@ export function quickSortSongs(
 
   function swap(i: number, j: number): void {
     if (i === j) return;
-    const tmp = arr[i];
+    const tmpS = arr[i];
     arr[i] = arr[j];
-    arr[j] = tmp;
+    arr[j] = tmpS;
+    const tmpV = vals[i];
+    vals[i] = vals[j];
+    vals[j] = tmpV;
     swaps++;
   }
 
-  // Insertion sort cutoff for tiny subarrays (size <= 16) reduces partition overhead
   function insertionSortSubrange(low: number, high: number): void {
     for (let i = low + 1; i <= high; i++) {
       const keySong = arr[i];
-      const keyVal = keySong[feature];
+      const keyVal = vals[i];
       let j = i - 1;
       while (j >= low) {
         comparisons++;
-        if (compareValues(arr[j][feature], keyVal, direction) > 0) {
+        if (compareNullableNumeric(vals[j], keyVal, direction) > 0) {
           arr[j + 1] = arr[j];
+          vals[j + 1] = vals[j];
           swaps++;
           j--;
         } else {
@@ -176,21 +194,24 @@ export function quickSortSongs(
         }
       }
       arr[j + 1] = keySong;
+      vals[j + 1] = keyVal;
     }
   }
 
   function medianOfThreeIndex(low: number, mid: number, high: number): number {
-    const a = arr[low][feature];
-    const b = arr[mid][feature];
-    const c = arr[high][feature];
+    const a = vals[low];
+    const b = vals[mid];
+    const c = vals[high];
     comparisons += 2;
-    if ((a <= b && b <= c) || (c <= b && b <= a)) return mid;
-    if ((b <= a && a <= c) || (c <= a && a <= b)) return low;
+    const ab = compareNullableNumeric(a, b, direction);
+    const bc = compareNullableNumeric(b, c, direction);
+    const ac = compareNullableNumeric(a, c, direction);
+    if ((ab <= 0 && bc <= 0) || (bc >= 0 && ab >= 0)) return mid;
+    if ((ab >= 0 && ac <= 0) || (ac >= 0 && ab <= 0)) return low;
     return high;
   }
 
   if (n > 1) {
-    // Explicit stack storing [low, high] bounds to avoid call-stack overflow
     const stackLow: number[] = [0];
     const stackHigh: number[] = [n - 1];
 
@@ -207,14 +228,14 @@ export function quickSortSongs(
       const pivotIdx = medianOfThreeIndex(low, mid, high);
       swap(low, pivotIdx);
 
-      const pivotVal = arr[low][feature];
-      let lt = low; // arr[low..lt-1] < pivot (in target order)
-      let i = low + 1; // arr[lt..i-1] == pivot
-      let gt = high; // arr[gt+1..high] > pivot
+      const pivotVal = vals[low];
+      let lt = low;
+      let i = low + 1;
+      let gt = high;
 
       while (i <= gt) {
         comparisons++;
-        const cmp = compareValues(arr[i][feature], pivotVal, direction);
+        const cmp = compareNullableNumeric(vals[i], pivotVal, direction);
         if (cmp < 0) {
           swap(lt, i);
           lt++;
@@ -227,7 +248,6 @@ export function quickSortSongs(
         }
       }
 
-      // Push larger partition first so stack depth remains O(log N)
       const leftSize = lt - 1 - low;
       const rightSize = high - (gt + 1);
       if (leftSize > rightSize) {
@@ -269,11 +289,8 @@ export function quickSortSongs(
 }
 
 /**
- * Generic Merge Sort helper for string-keyed index entries (used by Binary Search index
- * so even index construction avoids built-in Array.prototype.sort).
- *
- * Time Complexity : O(N log N)
- * Space Complexity: O(N)
+ * Generic Stable Merge Sort helper for string keys (Binary Search index).
+ * Time Complexity: O(N log N), Space Complexity: O(N)
  */
 export function mergeSortByStringKey<T>(
   items: readonly T[],
@@ -336,5 +353,46 @@ export function mergeSortByStringKey<T>(
   if (n > 1) {
     sort(0, n - 1);
   }
+  return arr;
+}
+
+/**
+ * Generic Stable Merge Sort with custom comparator (used for Album sorting & Top Songs).
+ * Time Complexity: O(N log N), Space Complexity: O(N)
+ */
+export function mergeSortGeneric<T>(
+  items: readonly T[],
+  compareFn: (a: T, b: T) => number
+): T[] {
+  const n = items.length;
+  const arr: T[] = new Array(n);
+  for (let i = 0; i < n; i++) arr[i] = items[i];
+  const buf: T[] = new Array(n);
+
+  function sort(left: number, right: number): void {
+    if (left >= right) return;
+    const mid = left + ((right - left) >> 1);
+    sort(left, mid);
+    sort(mid + 1, right);
+
+    if (compareFn(arr[mid], arr[mid + 1]) <= 0) return;
+
+    let i = left;
+    let j = mid + 1;
+    let k = left;
+
+    while (i <= mid && j <= right) {
+      if (compareFn(arr[i], arr[j]) <= 0) {
+        buf[k++] = arr[i++];
+      } else {
+        buf[k++] = arr[j++];
+      }
+    }
+    while (i <= mid) buf[k++] = arr[i++];
+    while (j <= right) buf[k++] = arr[j++];
+    for (let idx = left; idx <= right; idx++) arr[idx] = buf[idx];
+  }
+
+  if (n > 1) sort(0, n - 1);
   return arr;
 }

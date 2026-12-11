@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  AudioFeatureKey,
+  AlbumDetailData,
+  AlbumSortKey,
+  AlbumSummary,
   DatasetMeta,
   GraphAlgorithmType,
+  PopularityInsights,
   RecommendedPlaylist,
   SearchAlgorithmType,
   SearchResult,
@@ -12,6 +15,7 @@ import type {
   Song,
   SortAlgorithmType,
   SortDirection,
+  SortFieldKey,
   SortMetrics,
 } from "@/types/music";
 import type {
@@ -26,31 +30,49 @@ type WorkerPayload = WorkerRequest extends infer U
   : never;
 
 export const PAGE_SIZE = 30;
+export const ALBUM_PAGE_SIZE = 24;
 
 export interface MusicEngineState {
   isReady: boolean;
   isSorting: boolean;
   isSearching: boolean;
   isUpdatingPlaylists: boolean;
+  isLoadingAlbums: boolean;
+  isLoadingAlbumDetail: boolean;
   error: string | null;
   meta: DatasetMeta | null;
   trieNodeCount: number;
   indexBuildMs: number;
 
-  // Grid & Sorting state
+  // Grid, Sorting & Release Year Filter state
   songs: Song[];
   totalItems: number;
   page: number;
-  sortFeature: AudioFeatureKey;
+  sortFeature: SortFieldKey;
   sortDirection: SortDirection;
   sortAlgorithm: SortAlgorithmType;
   sortMetrics: SortMetrics | null;
   onlyWithPreview: boolean;
+  minYear: number | null;
+  maxYear: number | null;
+  availableYears: number[];
 
   // Search state
   searchQuery: string;
   searchAlgorithm: SearchAlgorithmType;
   searchResult: SearchResult | null;
+
+  // Popularity Insights (Feature 1)
+  popularityInsights: PopularityInsights | null;
+
+  // Album Collection state (Feature 2)
+  albums: AlbumSummary[];
+  totalAlbums: number;
+  albumPage: number;
+  albumSortBy: AlbumSortKey;
+  albumOnlyMultiTrack: boolean;
+  albumSearchQuery: string;
+  selectedAlbumDetail: AlbumDetailData | null;
 
   // Spotify-style Auto Graph Playlists
   recommendedPlaylists: RecommendedPlaylist[];
@@ -61,12 +83,15 @@ export function useMusicEngine() {
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef(0);
   const latestSearchReqId = useRef(0);
+  const latestAlbumReqId = useRef(0);
 
   const [state, setState] = useState<MusicEngineState>({
     isReady: false,
     isSorting: false,
     isSearching: false,
     isUpdatingPlaylists: false,
+    isLoadingAlbums: false,
+    isLoadingAlbumDetail: false,
     error: null,
     meta: null,
     trieNodeCount: 0,
@@ -74,14 +99,25 @@ export function useMusicEngine() {
     songs: [],
     totalItems: 0,
     page: 1,
-    sortFeature: "danceability",
+    sortFeature: "popularity",
     sortDirection: "desc",
     sortAlgorithm: "merge",
     sortMetrics: null,
     onlyWithPreview: false,
+    minYear: null,
+    maxYear: null,
+    availableYears: [],
     searchQuery: "",
     searchAlgorithm: "trie",
     searchResult: null,
+    popularityInsights: null,
+    albums: [],
+    totalAlbums: 0,
+    albumPage: 1,
+    albumSortBy: "tracks",
+    albumOnlyMultiTrack: true,
+    albumSearchQuery: "",
+    selectedAlbumDetail: null,
     recommendedPlaylists: [],
     activePlaylistId: "mix-energy",
   });
@@ -91,6 +127,11 @@ export function useMusicEngine() {
     sortDirection: state.sortDirection,
     sortAlgorithm: state.sortAlgorithm,
     onlyWithPreview: state.onlyWithPreview,
+    minYear: state.minYear,
+    maxYear: state.maxYear,
+    albumSortBy: state.albumSortBy,
+    albumOnlyMultiTrack: state.albumOnlyMultiTrack,
+    albumSearchQuery: state.albumSearchQuery,
   });
 
   useEffect(() => {
@@ -99,12 +140,22 @@ export function useMusicEngine() {
       sortDirection: state.sortDirection,
       sortAlgorithm: state.sortAlgorithm,
       onlyWithPreview: state.onlyWithPreview,
+      minYear: state.minYear,
+      maxYear: state.maxYear,
+      albumSortBy: state.albumSortBy,
+      albumOnlyMultiTrack: state.albumOnlyMultiTrack,
+      albumSearchQuery: state.albumSearchQuery,
     };
   }, [
     state.sortFeature,
     state.sortDirection,
     state.sortAlgorithm,
     state.onlyWithPreview,
+    state.minYear,
+    state.maxYear,
+    state.albumSortBy,
+    state.albumOnlyMultiTrack,
+    state.albumSearchQuery,
   ]);
 
   const postToWorker = useCallback((req: WorkerPayload): number => {
@@ -140,6 +191,10 @@ export function useMusicEngine() {
           indexBuildMs: msg.indexBuildMs,
           recommendedPlaylists: msg.recommendedPlaylists,
           activePlaylistId: msg.recommendedPlaylists[0]?.id ?? "mix-energy",
+          popularityInsights: msg.popularityInsights,
+          albums: msg.albums,
+          totalAlbums: msg.totalAlbums,
+          availableYears: msg.availableYears,
         }));
         return;
       }
@@ -170,6 +225,26 @@ export function useMusicEngine() {
           ...prev,
           isSearching: false,
           searchResult: msg.result,
+        }));
+        return;
+      }
+
+      if (msg.type === "ALBUMS_RESULT") {
+        if (msg.id < latestAlbumReqId.current) return;
+        setState((prev) => ({
+          ...prev,
+          isLoadingAlbums: false,
+          albums: msg.albums,
+          totalAlbums: msg.totalAlbums,
+        }));
+        return;
+      }
+
+      if (msg.type === "ALBUM_DETAIL_RESULT") {
+        setState((prev) => ({
+          ...prev,
+          isLoadingAlbumDetail: false,
+          selectedAlbumDetail: msg.detail,
         }));
         return;
       }
@@ -211,6 +286,8 @@ export function useMusicEngine() {
           isSorting: false,
           isSearching: false,
           isUpdatingPlaylists: false,
+          isLoadingAlbums: false,
+          isLoadingAlbumDetail: false,
           error: msg.message,
         }));
       }
@@ -230,6 +307,7 @@ export function useMusicEngine() {
       type: "INIT",
       dataUrl,
       pageSize: PAGE_SIZE,
+      albumPageSize: ALBUM_PAGE_SIZE,
     } satisfies WorkerRequest);
 
     return () => {
@@ -240,36 +318,62 @@ export function useMusicEngine() {
 
   const applySort = useCallback(
     (opts: {
-      feature?: AudioFeatureKey;
+      feature?: SortFieldKey;
       direction?: SortDirection;
       algorithm?: SortAlgorithmType;
       onlyWithPreview?: boolean;
+      minYear?: number | null;
+      maxYear?: number | null;
     }) => {
       const nextFeature = opts.feature ?? paramsRef.current.sortFeature;
       const nextDirection = opts.direction ?? paramsRef.current.sortDirection;
       const nextAlgorithm = opts.algorithm ?? paramsRef.current.sortAlgorithm;
       const nextOnlyPreview =
         opts.onlyWithPreview ?? paramsRef.current.onlyWithPreview;
+      const nextMinYear =
+        opts.minYear !== undefined ? opts.minYear : paramsRef.current.minYear;
+      const nextMaxYear =
+        opts.maxYear !== undefined ? opts.maxYear : paramsRef.current.maxYear;
+
+      const needsResort =
+        nextFeature !== paramsRef.current.sortFeature ||
+        nextDirection !== paramsRef.current.sortDirection ||
+        nextAlgorithm !== paramsRef.current.sortAlgorithm;
 
       setState((prev) => ({
         ...prev,
-        isSorting: true,
+        isSorting: needsResort,
         page: 1,
         sortFeature: nextFeature,
         sortDirection: nextDirection,
         sortAlgorithm: nextAlgorithm,
         onlyWithPreview: nextOnlyPreview,
+        minYear: nextMinYear,
+        maxYear: nextMaxYear,
       }));
 
-      postToWorker({
-        type: "SORT",
-        feature: nextFeature,
-        direction: nextDirection,
-        algorithm: nextAlgorithm,
-        page: 1,
-        pageSize: PAGE_SIZE,
-        onlyWithPreview: nextOnlyPreview,
-      });
+      if (needsResort) {
+        postToWorker({
+          type: "SORT",
+          feature: nextFeature,
+          direction: nextDirection,
+          algorithm: nextAlgorithm,
+          page: 1,
+          pageSize: PAGE_SIZE,
+          onlyWithPreview: nextOnlyPreview,
+          minYear: nextMinYear,
+          maxYear: nextMaxYear,
+        });
+      } else {
+        postToWorker({
+          type: "GET_PAGE",
+          page: 1,
+          pageSize: PAGE_SIZE,
+          onlyWithPreview: nextOnlyPreview,
+          minYear: nextMinYear,
+          maxYear: nextMaxYear,
+        });
+      }
     },
     [postToWorker]
   );
@@ -283,6 +387,8 @@ export function useMusicEngine() {
         page: safePage,
         pageSize: PAGE_SIZE,
         onlyWithPreview: paramsRef.current.onlyWithPreview,
+        minYear: paramsRef.current.minYear,
+        maxYear: paramsRef.current.maxYear,
       });
     },
     [postToWorker]
@@ -314,6 +420,57 @@ export function useMusicEngine() {
     },
     [postToWorker, state.searchAlgorithm]
   );
+
+  const queryAlbums = useCallback(
+    (opts: {
+      page?: number;
+      sortBy?: AlbumSortKey;
+      onlyMultiTrack?: boolean;
+      query?: string;
+    }) => {
+      const nextSortBy = opts.sortBy ?? paramsRef.current.albumSortBy;
+      const nextOnlyMulti =
+        opts.onlyMultiTrack ?? paramsRef.current.albumOnlyMultiTrack;
+      const nextQuery =
+        opts.query !== undefined ? opts.query : paramsRef.current.albumSearchQuery;
+      const nextPage = Math.max(1, opts.page ?? 1);
+
+      setState((prev) => ({
+        ...prev,
+        isLoadingAlbums: true,
+        albumPage: nextPage,
+        albumSortBy: nextSortBy,
+        albumOnlyMultiTrack: nextOnlyMulti,
+        albumSearchQuery: nextQuery,
+      }));
+
+      const id = postToWorker({
+        type: "GET_ALBUMS",
+        page: nextPage,
+        pageSize: ALBUM_PAGE_SIZE,
+        sortBy: nextSortBy,
+        onlyMultiTrack: nextOnlyMulti,
+        query: nextQuery,
+      });
+      latestAlbumReqId.current = id;
+    },
+    [postToWorker]
+  );
+
+  const openAlbumById = useCallback(
+    (albumId: string) => {
+      setState((prev) => ({ ...prev, isLoadingAlbumDetail: true }));
+      postToWorker({
+        type: "GET_ALBUM_DETAIL",
+        albumId,
+      });
+    },
+    [postToWorker]
+  );
+
+  const closeAlbumDetail = useCallback(() => {
+    setState((prev) => ({ ...prev, selectedAlbumDetail: null }));
+  }, []);
 
   const selectPlaylist = useCallback((id: string) => {
     setState((prev) => ({ ...prev, activePlaylistId: id }));
@@ -369,6 +526,9 @@ export function useMusicEngine() {
     applySort,
     goToPage,
     runSearch,
+    queryAlbums,
+    openAlbumById,
+    closeAlbumDetail,
     selectPlaylist,
     buildPersonalizedPlaylist,
     shuffleRecommendedPlaylists,

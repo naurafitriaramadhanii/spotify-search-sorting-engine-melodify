@@ -2,12 +2,12 @@
 
 import React from "react";
 import { Compass, Heart, Play, Sparkles, Trash2 } from "lucide-react";
-import type { AudioFeatureKey, Song } from "@/types/music";
+import type { Song, SortFieldKey } from "@/types/music";
 import { SongCard } from "./SongCard";
 
 interface FavoritesViewProps {
   favorites: Song[];
-  activeFeature: AudioFeatureKey;
+  activeFeature: SortFieldKey;
   currentSong: Song | null;
   isPlaying: boolean;
   onPlaySong: (song: Song, queue: Song[]) => void;
@@ -112,12 +112,12 @@ export function FavoritesView({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {favorites.map((song) => (
+          {favorites.map((song, i) => (
             <SongCard
-              key={song.spotify_id}
+              key={song.spotify_id || `fav-${song.idx}-${i}`}
               song={song}
               activeFeature={activeFeature}
-              isCurrentTrack={currentSong?.spotify_id === song.spotify_id}
+              isCurrentTrack={currentSong?.idx === song.idx}
               isPlaying={isPlaying}
               isFavorite={true}
               onPlay={(clicked) => onPlaySong(clicked, favorites)}

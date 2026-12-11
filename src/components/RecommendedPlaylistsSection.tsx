@@ -343,7 +343,7 @@ export function RecommendedPlaylistsSection({
                   {/* Cover + Track Title + Artist */}
                   <div className="col-span-7 sm:col-span-5 flex items-center gap-3 min-w-0">
                     <img
-                      src={song.img}
+                      src={song.img || "/images/vinyl-logo.png"}
                       alt={song.name}
                       loading="lazy"
                       className="h-11 w-11 shrink-0 rounded-xl object-cover bg-[#000000]"
@@ -353,12 +353,13 @@ export function RecommendedPlaylistsSection({
                         {song.name}
                       </p>
                       <p className="truncate text-xs text-[#EBE0C2]/65">
-                        {song.artist}
+                        {song.artist || "Unknown Artist"}
+                        {song.year ? ` • ${song.year}` : ""}
                       </p>
                     </div>
                   </div>
 
-                  {/* Graph Vibe Match Score */}
+                  {/* Graph Vibe Match Score + Popularity */}
                   <div className="hidden sm:flex col-span-3 items-center gap-2">
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
@@ -371,9 +372,11 @@ export function RecommendedPlaylistsSection({
                         ? "SEED TRACK"
                         : `${node.transitionSimilarity}% Match`}
                     </span>
-                    <span className="hidden md:inline font-mono text-[10px] text-[#EBE0C2]/55">
-                      E {song.energy.toFixed(2)} • D{" "}
-                      {song.danceability.toFixed(2)}
+                    <span className="hidden md:inline font-mono text-[10px] text-[#EBE0C2]/60">
+                      {song.popularity !== null ? `Pop ${song.popularity}` : ""}
+                      {song.energy !== null
+                        ? ` • E ${song.energy.toFixed(2)}`
+                        : ""}
                     </span>
                   </div>
 

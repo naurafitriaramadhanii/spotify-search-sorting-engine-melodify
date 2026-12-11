@@ -1,17 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { Heart, Music2, Pause, Play } from "lucide-react";
+import { Heart, Pause, Play } from "lucide-react";
 import { getSpotifyTrackUrl, SpotifyIcon } from "@/lib/spotify";
 import {
-  AUDIO_FEATURE_META,
-  type AudioFeatureKey,
+  SORT_FIELD_META,
   type Song,
+  type SortFieldKey,
 } from "@/types/music";
 
 interface SongCardProps {
   song: Song;
-  activeFeature: AudioFeatureKey;
+  activeFeature: SortFieldKey;
   isCurrentTrack: boolean;
   isPlaying: boolean;
   isFavorite: boolean;
@@ -21,7 +21,7 @@ interface SongCardProps {
 }
 
 /**
- * Borderless Pop-Up Song Card (zero white border lines, flat 4-color Spotify theme)
+ * Borderless Pop-Up Song Card with Bright Luminous Glow + Popularity & Release Year Info
  */
 export function SongCard({
   song,
@@ -34,9 +34,11 @@ export function SongCard({
   onOpenDetail,
 }: SongCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const featureInfo = AUDIO_FEATURE_META[activeFeature];
-  const featureValue = featureInfo.formatValue(song[activeFeature]);
+  const activeFieldInfo = SORT_FIELD_META[activeFeature];
+  const activeFieldVal = activeFieldInfo.formatSongValue(song);
   const spotifyUrl = getSpotifyTrackUrl(song);
+
+  const coverSrc = song.img && !imgFailed ? song.img : "/images/vinyl-logo.png";
 
   return (
     <article
@@ -47,23 +49,17 @@ export function SongCard({
           : "bg-[#220C12] shadow-popup hover:-translate-y-2.5 hover:scale-[1.02] hover:bg-[#430102] hover:shadow-popup-hover hover:ring-1 hover:ring-[#EBE0C2]/50"
       }`}
     >
-      {/* Clean Borderless Square Album Artwork */}
+      {/* Clean Borderless Square Album Artwork (with crisp Vinyl fallback for missing cover) */}
       <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#000000] shadow-md">
-        {song.img && !imgFailed ? (
-          <img
-            src={song.img}
-            alt={`${song.name} by ${song.artist}`}
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[#000000]">
-            <Music2 className="h-10 w-10 text-[#EBE0C2]/30" />
-          </div>
-        )}
+        <img
+          src={coverSrc}
+          alt={`${song.name} by ${song.artist || "Unknown Artist"}`}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
+        />
 
-        {/* Active Playing Equalizer Dot (no cluttered text badges) */}
+        {/* Active Playing Equalizer Dot */}
         {isCurrentTrack && isPlaying && (
           <span className="absolute bottom-2.5 right-2.5 flex h-6 items-end gap-[2.5px] rounded-full bg-[#000000]/85 px-2 py-1.5">
             <span className="w-[2.5px] h-full rounded-full bg-[#EBE0C2] animate-eq-1 origin-bottom" />
@@ -73,7 +69,7 @@ export function SongCard({
         )}
       </div>
 
-      {/* Fresh Uncluttered Title + Artist + Subtle Feature Metric */}
+      {/* Fresh Uncluttered Title + Artist + Popularity & Release Year */}
       <div className="mt-3.5 px-0.5">
         <h3
           title={song.name}
@@ -81,21 +77,28 @@ export function SongCard({
         >
           {song.name}
         </h3>
-        <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p
-            title={song.artist}
-            className="truncate text-xs font-medium text-[#EBE0C2]/65"
-          >
-            {song.artist}
-          </p>
-          <span className="shrink-0 font-mono text-[10px] font-semibold text-[#EBE0C2]/55">
-            {featureValue}
+        <p
+          title={song.artist || "Unknown Artist"}
+          className="mt-0.5 truncate text-xs font-medium text-[#EBE0C2]/65"
+        >
+          {song.artist || "Unknown Artist"}
+        </p>
+
+        {/* Compact Popularity + Release Year / Active Metric Row */}
+        <div className="mt-1.5 flex items-center justify-between gap-1.5 font-mono text-[10px]">
+          <span className="rounded-full bg-[#000000]/55 px-2 py-0.5 font-bold text-[#EBE0C2]">
+            {song.popularity !== null ? `Pop ${song.popularity}` : "Pop —"}
+          </span>
+          <span className="truncate text-[#EBE0C2]/60">
+            {activeFeature === "popularity"
+              ? song.year ?? "—"
+              : activeFieldVal}
           </span>
         </div>
       </div>
 
       {/* Bottom Pop-Up Tactile Controls Row (Favorite | Play | Spotify) */}
-      <div className="mt-4 flex items-center justify-between px-1">
+      <div className="mt-3.5 flex items-center justify-between px-1">
         <button
           type="button"
           onClick={(e) => {
@@ -146,7 +149,7 @@ export function SongCard({
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          title={`Buka "${song.name}" di Spotify (${featureInfo.shortLabel} ${featureValue})`}
+          title={`Buka "${song.name}" di Spotify`}
           aria-label={`Open ${song.name} on Spotify`}
           className="flex h-9 w-9 items-center justify-center rounded-full bg-[#000000]/45 text-[#EBE0C2]/75 transition-all duration-200 hover:bg-[#EBE0C2] hover:text-[#000000]"
         >

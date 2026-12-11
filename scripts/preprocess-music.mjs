@@ -1,23 +1,25 @@
 /**
- * Melodify Dataset Preprocessing & Optimization Script
- * ----------------------------------------------------
- * Reads the raw 20 MB Spotify dataset (Music.csv or Music.csv.zip containing 65,000+ rows),
- * performs strict data cleaning, deduplication, URL prefix factoring, and numeric rounding,
- * then writes a compact JSON payload into `public/data/tracks.min.json` suitable for
- * zero-config Vercel CDN static delivery & fast client-side Web Worker loading.
+ * Melodify Enriched Dataset Preprocessing & Optimization Script
+ * -------------------------------------------------------------
+ * Reads ALL 65,795 rows of `Music_enriched.csv` (25 columns) without dropping
+ * rows arbitrarily or fabricating missing values:
+ *   - Preserves existing audio features & track metadata
+ *   - Parses `popularity`, `duration_ms`, `album`, `year`, and `release_date`
+ *   - Safely encodes sentinel `-1.0` audio features and `"no"` URLs as null / ""
+ *   - Uses artist & album string-table dictionary encoding + URL prefix factoring
+ *     so ALL 65,795 tracks stay compact for fast Vercel CDN & Web Worker loading.
+ *
+ * Output: `public/data/tracks.min.json`
  *
  * Usage:
  *   npm run preprocess
- *   node scripts/preprocess-music.mjs --limit=20000
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const CSV_PATH = path.join(ROOT, "Music.csv");
-const ZIP_PATH = path.join(ROOT, "Music.csv.zip");
+const ENRICHED_CSV_PATH = path.join(ROOT, "Music_enriched.csv");
 const OUT_DIR = path.join(ROOT, "public", "data");
 const OUT_FILE = path.join(OUT_DIR, "tracks.min.json");
 
@@ -25,13 +27,6 @@ const IMG_PREFIX = "https://i.scdn.co/image/";
 const PREVIEW_PREFIX = "https://p.scdn.co/mp3-preview/";
 const PREVIEW_SUFFIX = "?cid=50179b9e0a064ad09ffb159682151c22";
 
-// Parse optional CLI flag --limit=N (default: 24000 clean tracks for sub-1MB gzipped Vercel load)
-const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));
-const MAX_TRACKS = limitArg ? parseInt(limitArg.split("=")[1], 10) : 24000;
-
-/**
- * RFC-4180 compliant streaming CSV line parser handling quoted commas and escaped quotes.
- */
 function parseCsvLine(line) {
   const fields = [];
   let current = "";
@@ -69,53 +64,65 @@ function round3(num) {
   return Math.round(num * 1000) / 1000;
 }
 
-function loadRawCsvText() {
-  if (fs.existsSync(CSV_PATH)) {
-    console.log(`[preprocess] Reading raw CSV from ${CSV_PATH}`);
-    return fs.readFileSync(CSV_PATH, "utf8");
-  }
+function parseUnitAudioFeature(raw) {
+  const s = (raw || "").trim();
+  if (!s) return null;
+  const val = parseFloat(s);
+  if (!Number.isFinite(val) || val < 0 || val > 1) return null;
+  return round3(val);
+}
 
-  if (fs.existsSync(ZIP_PATH)) {
-    console.log(`[preprocess] Extracting Music.csv stream from ${ZIP_PATH}...`);
-    const tempCsv = path.join(ROOT, ".tmp-music-extract.csv");
-    try {
-      if (process.platform === "win32") {
-        const psScript = `
-          Add-Type -AssemblyName System.IO.Compression.FileSystem;
-          $z = [System.IO.Compression.ZipFile]::OpenRead('${ZIP_PATH.replace(/'/g, "''")}');
-          $e = $z.Entries | Where-Object { $_.FullName -like '*.csv' } | Select-Object -First 1;
-          [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, '${tempCsv.replace(/'/g, "''")}', $true);
-          $z.Dispose();
-        `;
-        execFileSync("powershell", ["-NoProfile", "-Command", psScript], {
-          stdio: "inherit",
-        });
-      } else {
-        execFileSync("unzip", ["-p", ZIP_PATH, "Music.csv"], {
-          maxBuffer: 64 * 1024 * 1024,
-        });
-      }
-      const text = fs.readFileSync(tempCsv, "utf8");
-      fs.unlinkSync(tempCsv);
-      return text;
-    } catch (err) {
-      if (fs.existsSync(tempCsv)) fs.unlinkSync(tempCsv);
-      throw err;
-    }
-  }
+function parseLoudnessFeature(raw, hasInvalidSentinel) {
+  if (hasInvalidSentinel) return null;
+  const s = (raw || "").trim();
+  if (!s) return null;
+  const val = parseFloat(s);
+  if (!Number.isFinite(val) || val < -65 || val > 10) return null;
+  return round3(val);
+}
 
-  throw new Error(
-    "Neither Music.csv nor Music.csv.zip found in workspace root."
-  );
+function parsePopularity(raw) {
+  const s = (raw || "").trim();
+  if (!s) return null;
+  const val = parseFloat(s);
+  if (!Number.isFinite(val) || val < 0 || val > 100) return null;
+  return Math.round(val);
+}
+
+function parseDurationMs(raw) {
+  const s = (raw || "").trim();
+  if (!s) return null;
+  const val = parseInt(s, 10);
+  if (!Number.isFinite(val) || val <= 0) return null;
+  return val;
+}
+
+function parseYear(rawYear, rawReleaseDate) {
+  const ys = (rawYear || "").trim();
+  if (ys) {
+    const y = parseInt(ys, 10);
+    if (Number.isFinite(y) && y >= 1800 && y <= 2035) return y;
+  }
+  const rs = (rawReleaseDate || "").trim();
+  if (rs.length >= 4) {
+    const y = parseInt(rs.slice(0, 4), 10);
+    if (Number.isFinite(y) && y >= 1800 && y <= 2035) return y;
+  }
+  return null;
 }
 
 function main() {
   const startTime = performance.now();
-  const raw = loadRawCsvText();
+  if (!fs.existsSync(ENRICHED_CSV_PATH)) {
+    throw new Error(`Missing dataset file: ${ENRICHED_CSV_PATH}`);
+  }
+
+  console.log(`[preprocess] Reading ${ENRICHED_CSV_PATH}...`);
+  const raw = fs.readFileSync(ENRICHED_CSV_PATH, "utf8");
   const lines = raw.split(/\r?\n/);
 
   if (lines.length < 2) {
-    throw new Error("CSV file appears empty.");
+    throw new Error("Music_enriched.csv appears empty.");
   }
 
   const header = parseCsvLine(lines[0]).map((h) => h.trim());
@@ -135,20 +142,55 @@ function main() {
     "instrumentalness",
     "liveness",
     "valence",
+    "popularity",
+    "duration_ms",
+    "album",
+    "year",
+    "release_date",
   ];
   for (const col of requiredCols) {
     if (colIdx[col] === undefined) {
-      throw new Error(`Missing required CSV column: ${col}`);
+      throw new Error(`Missing required column in Music_enriched.csv: ${col}`);
     }
   }
 
-  const seenIds = new Set();
-  const seenNameArtist = new Set();
-  const withBoth = [];
-  const withCoverOnly = [];
+  const artists = [];
+  const artistToIdx = new Map();
+  const albums = [];
+  const albumToIdx = new Map();
+  const albumArtistCounts = new Map();
 
+  function internArtist(val) {
+    if (!val) return -1;
+    let id = artistToIdx.get(val);
+    if (id === undefined) {
+      id = artists.length;
+      artists.push(val);
+      artistToIdx.set(val, id);
+    }
+    return id;
+  }
+
+  function internAlbum(albumName, songName) {
+    if (!albumName) return -1;
+    // Sentinel -2 saves dictionary space when album title equals single track title
+    if (albumName === songName) return -2;
+    let id = albumToIdx.get(albumName);
+    if (id === undefined) {
+      id = albums.length;
+      albums.push(albumName);
+      albumToIdx.set(albumName, id);
+    }
+    return id;
+  }
+
+  const tracks = [];
   let sourceRows = 0;
-  let validRows = 0;
+  let withPreviewCount = 0;
+  let withCoverCount = 0;
+  let withPopularityCount = 0;
+  let minYear = Infinity;
+  let maxYear = -Infinity;
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
@@ -156,111 +198,108 @@ function main() {
     sourceRows++;
 
     const cols = parseCsvLine(line);
-    if (cols.length < requiredCols.length) continue;
-
     const name = (cols[colIdx.name] || "").trim();
     const artist = (cols[colIdx.artist] || "").trim();
     const spotifyId = (cols[colIdx.spotify_id] || "").trim();
     const rawPreview = (cols[colIdx.preview] || "").trim();
     const rawImg = (cols[colIdx.img] || "").trim();
+    const album = (cols[colIdx.album] || "").trim();
+    const releaseDate = (cols[colIdx.release_date] || "").trim();
 
-    if (!name || !artist || !spotifyId) continue;
+    const danceability = parseUnitAudioFeature(cols[colIdx.danceability]);
+    const energy = parseUnitAudioFeature(cols[colIdx.energy]);
+    const speechiness = parseUnitAudioFeature(cols[colIdx.speechiness]);
+    const acousticness = parseUnitAudioFeature(cols[colIdx.acousticness]);
+    const instrumentalness = parseUnitAudioFeature(cols[colIdx.instrumentalness]);
+    const liveness = parseUnitAudioFeature(cols[colIdx.liveness]);
+    const valence = parseUnitAudioFeature(cols[colIdx.valence]);
+    // Sentinel check: if danceability & energy & valence are all null (-1.0 row), loudness -1.0 is also sentinel
+    const allAudioMissing =
+      danceability === null && energy === null && valence === null;
+    const loudness = parseLoudnessFeature(cols[colIdx.loudness], allAudioMissing);
 
-    const danceability = parseFloat(cols[colIdx.danceability]);
-    const energy = parseFloat(cols[colIdx.energy]);
-    const loudness = parseFloat(cols[colIdx.loudness]);
-    const speechiness = parseFloat(cols[colIdx.speechiness]);
-    const acousticness = parseFloat(cols[colIdx.acousticness]);
-    const instrumentalness = parseFloat(cols[colIdx.instrumentalness]);
-    const liveness = parseFloat(cols[colIdx.liveness]);
-    const valence = parseFloat(cols[colIdx.valence]);
+    const popularity = parsePopularity(cols[colIdx.popularity]);
+    const durationMs = parseDurationMs(cols[colIdx.duration_ms]);
+    const year = parseYear(cols[colIdx.year], releaseDate);
 
-    // Filter out sentinel -1.0 / NaN invalid audio features
-    if (
-      !Number.isFinite(danceability) ||
-      !Number.isFinite(energy) ||
-      !Number.isFinite(loudness) ||
-      !Number.isFinite(speechiness) ||
-      !Number.isFinite(acousticness) ||
-      !Number.isFinite(instrumentalness) ||
-      !Number.isFinite(liveness) ||
-      !Number.isFinite(valence) ||
-      danceability < 0 ||
-      danceability > 1 ||
-      energy < 0 ||
-      energy > 1 ||
-      valence < 0 ||
-      valence > 1 ||
-      acousticness < 0 ||
-      acousticness > 1 ||
-      speechiness < 0 ||
-      speechiness > 1 ||
-      instrumentalness < 0 ||
-      instrumentalness > 1 ||
-      liveness < 0 ||
-      liveness > 1 ||
-      loudness < -60 ||
-      loudness > 5
-    ) {
-      continue;
+    if (popularity !== null) withPopularityCount++;
+    if (year !== null) {
+      if (year < minYear) minYear = year;
+      if (year > maxYear) maxYear = year;
     }
 
-    validRows++;
-
-    const hasValidImg = rawImg.startsWith(IMG_PREFIX);
-    if (!hasValidImg) continue; // Ensure crisp Spotify album artwork on all cards
-
-    const dedupeKey = `${name.toLowerCase()}||${artist.toLowerCase()}`;
-    if (seenIds.has(spotifyId) || seenNameArtist.has(dedupeKey)) {
-      continue;
+    let imgHash = "";
+    if (rawImg.startsWith(IMG_PREFIX)) {
+      imgHash = rawImg.slice(IMG_PREFIX.length);
+      withCoverCount++;
+    } else if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
+      imgHash = rawImg;
+      withCoverCount++;
     }
-    seenIds.add(spotifyId);
-    seenNameArtist.add(dedupeKey);
 
-    const imgHash = rawImg.slice(IMG_PREFIX.length);
     let previewHash = "";
     if (rawPreview.startsWith(PREVIEW_PREFIX)) {
       const stripped = rawPreview.slice(PREVIEW_PREFIX.length);
       previewHash = stripped.endsWith(PREVIEW_SUFFIX)
         ? stripped.slice(0, stripped.length - PREVIEW_SUFFIX.length)
         : stripped;
+      withPreviewCount++;
+    } else if (
+      rawPreview.startsWith("http://") ||
+      rawPreview.startsWith("https://")
+    ) {
+      previewHash = rawPreview;
+      withPreviewCount++;
     }
 
-    const tuple = [
+    if (album && artist) {
+      const key = `${album.toLowerCase()}||${artist.toLowerCase()}`;
+      albumArtistCounts.set(key, (albumArtistCounts.get(key) || 0) + 1);
+    }
+
+    const artistIdx = internArtist(artist);
+    const albumIdx = internAlbum(album, name);
+
+    tracks.push([
       spotifyId,
       name,
-      artist,
+      artistIdx,
+      albumIdx,
       imgHash,
       previewHash,
-      round3(danceability),
-      round3(energy),
-      round3(loudness),
-      round3(speechiness),
-      round3(acousticness),
-      round3(instrumentalness),
-      round3(liveness),
-      round3(valence),
-    ];
-
-    if (previewHash) {
-      withBoth.push(tuple);
-    } else {
-      withCoverOnly.push(tuple);
-    }
+      danceability,
+      energy,
+      loudness,
+      speechiness,
+      acousticness,
+      instrumentalness,
+      liveness,
+      valence,
+      popularity,
+      durationMs,
+      year,
+      releaseDate,
+    ]);
   }
 
-  // Prioritize tracks with both Spotify album artwork AND 30s MP3 preview URL first
-  const combined = [...withBoth, ...withCoverOnly].slice(0, MAX_TRACKS);
-  const withPreviewCount = combined.filter((t) => Boolean(t[4])).length;
+  let multiTrackAlbums = 0;
+  for (const count of albumArtistCounts.values()) {
+    if (count >= 2) multiTrackAlbums++;
+  }
 
   const payload = {
     meta: {
-      sourceFile: "Music.csv",
+      sourceFile: "Music_enriched.csv",
       sourceRows,
-      validRows,
-      exportedCount: combined.length,
+      exportedCount: tracks.length,
+      uniqueArtists: artists.length,
+      uniqueAlbums: albumArtistCounts.size,
+      multiTrackAlbums,
       withPreviewCount,
-      withCoverCount: combined.length,
+      withCoverCount,
+      withPopularityCount,
+      minYear: Number.isFinite(minYear) ? minYear : null,
+      maxYear: Number.isFinite(maxYear) ? maxYear : null,
       imgPrefix: IMG_PREFIX,
       previewPrefix: PREVIEW_PREFIX,
       previewSuffix: PREVIEW_SUFFIX,
@@ -276,7 +315,9 @@ function main() {
       ],
       generatedAt: new Date().toISOString(),
     },
-    tracks: combined,
+    artists,
+    albums,
+    tracks,
   };
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -287,10 +328,13 @@ function main() {
   const elapsedMs = (performance.now() - startTime).toFixed(0);
   console.log(
     `[preprocess] Done in ${elapsedMs}ms!\n` +
-      `  Source rows      : ${sourceRows.toLocaleString()}\n` +
-      `  Valid rows       : ${validRows.toLocaleString()}\n` +
-      `  Exported tracks  : ${combined.length.toLocaleString()} (with MP3 preview: ${withPreviewCount.toLocaleString()})\n` +
-      `  Output file      : ${OUT_FILE} (${sizeMB} MB raw, ~${(parseFloat(sizeMB) * 0.3).toFixed(2)} MB gzipped)`
+      `  Source rows         : ${sourceRows.toLocaleString()}\n` +
+      `  Exported rows       : ${tracks.length.toLocaleString()} (100% preserved)\n` +
+      `  Unique artists      : ${artists.length.toLocaleString()}\n` +
+      `  Unique albums (A+A) : ${albumArtistCounts.size.toLocaleString()} (${multiTrackAlbums.toLocaleString()} multi-track)\n` +
+      `  With cover / preview: ${withCoverCount.toLocaleString()} / ${withPreviewCount.toLocaleString()}\n` +
+      `  Year range          : ${payload.meta.minYear} - ${payload.meta.maxYear}\n` +
+      `  Output file         : ${OUT_FILE} (${sizeMB} MB raw, ~${(parseFloat(sizeMB) * 0.28).toFixed(2)} MB gzipped)`
   );
 }
 

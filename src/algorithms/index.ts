@@ -1,4 +1,9 @@
-import type { AudioFeatureKey, BenchmarkReport, Song } from "@/types/music";
+import type { BenchmarkReport, Song, SortFieldKey } from "@/types/music";
+import {
+  buildAlbumCollection,
+  computePopularityInsights,
+  sortAlbums,
+} from "./analytics";
 import { generateSmartPlaylistGraph } from "./graph";
 import {
   executeSearchWithBaseline,
@@ -6,7 +11,12 @@ import {
   MusicBinarySearchIndex,
   MusicTrie,
 } from "./search";
-import { mergeSortByStringKey, mergeSortSongs, quickSortSongs } from "./sort";
+import {
+  mergeSortByStringKey,
+  mergeSortGeneric,
+  mergeSortSongs,
+  quickSortSongs,
+} from "./sort";
 
 export {
   MusicTrie,
@@ -16,30 +26,29 @@ export {
   mergeSortSongs,
   quickSortSongs,
   mergeSortByStringKey,
+  mergeSortGeneric,
   generateSmartPlaylistGraph,
+  computePopularityInsights,
+  buildAlbumCollection,
+  sortAlbums,
 };
 
-/**
- * Runs a full live algorithmic benchmark across the entire loaded dataset
- * (Search: Trie vs Binary vs Linear, Sort: Merge vs Quick, Graph: Dijkstra vs BFS).
- */
 export function runFullAlgorithmBenchmark(
   songs: readonly Song[],
   trie: MusicTrie,
   binaryIndex: MusicBinarySearchIndex,
   options: {
     searchQuery?: string;
-    sortFeature?: AudioFeatureKey;
+    sortFeature?: SortFieldKey;
     seedSong?: Song;
     playlistLength?: number;
   } = {}
 ): BenchmarkReport {
   const searchQuery = options.searchQuery?.trim() || "love";
-  const sortFeature: AudioFeatureKey = options.sortFeature || "danceability";
+  const sortFeature: SortFieldKey = options.sortFeature || "popularity";
   const seedSong = options.seedSong || songs[0];
   const playlistLength = options.playlistLength ?? 10;
 
-  // 1. Search Benchmark (averaged over 5 warm iterations for stable sub-ms precision)
   const ITER = 5;
   let trieTotalMs = 0;
   let binTotalMs = 0;
@@ -57,11 +66,9 @@ export function runFullAlgorithmBenchmark(
     linTotalMs += linLast.executionTimeMs;
   }
 
-  // 2. Sort Benchmark (Merge Sort vs 3-Way Quick Sort over all N tracks)
   const mergeRes = mergeSortSongs(songs, sortFeature, "desc");
   const quickRes = quickSortSongs(songs, sortFeature, "desc");
 
-  // 3. Graph Benchmark (Dijkstra+Greedy vs BFS over the weighted Adjacency List)
   const dijkstraRes = generateSmartPlaylistGraph(songs, seedSong, {
     playlistLength,
     algorithm: "dijkstra",

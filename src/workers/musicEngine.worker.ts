@@ -1,17 +1,25 @@
 import {
+  buildAlbumCollection,
+  computePopularityInsights,
   executeSearchWithBaseline,
   generateSmartPlaylistGraph,
+  mergeSortGeneric,
   mergeSortSongs,
   MusicBinarySearchIndex,
   MusicTrie,
   quickSortSongs,
+  sortAlbums,
 } from "@/algorithms";
+import type { AlbumIndexStore } from "@/algorithms/analytics";
 import { hydrateCompactDataset } from "@/lib/dataset";
 import type {
-  AudioFeatureKey,
+  AlbumDetailData,
+  AlbumSortKey,
+  AlbumSummary,
   CompactDatasetPayload,
   DatasetMeta,
   GraphAlgorithmType,
+  PopularityInsights,
   RecommendedPlaylist,
   SearchAlgorithmType,
   SearchResult,
@@ -19,31 +27,36 @@ import type {
   Song,
   SortAlgorithmType,
   SortDirection,
+  SortFieldKey,
   SortMetrics,
 } from "@/types/music";
 
 /**
- * Dedicated Client-Side Web Worker for Melodify
- * ---------------------------------------------
- * Runs all heavy data structures & algorithms off the main UI thread:
- *   - Fetching & hydrating 24,000+ Spotify tracks from /data/tracks.min.json
- *   - Indexing Trie (Prefix Tree) + Merge-Sorted Binary Search Tables
- *   - Running manual Merge Sort & 3-Way Quick Sort over the full dataset
- *   - Automatically generating Spotify-style Recommended Playlists via Weighted
- *     Similarity Graph (Adjacency List + Dijkstra / BFS)
+ * Dedicated Client-Side Web Worker for Melodify (65,795 Enriched Tracks)
+ * ----------------------------------------------------------------------
+ * Executes all heavy operations off the main thread:
+ *   - Hydrating all 65,795 tracks from /data/tracks.min.json
+ *   - Indexing Trie + Merge-Sorted Binary Search Tables
+ *   - Computing Popularity Insights (distribution, tiers, top songs)
+ *   - Grouping Albums strictly by (album, artist) + paginated search/sort
+ *   - Sorting by Popularity, Release Year (numeric YYYYMMDD), or 8 Audio Features
+ *   - Filtering by Release Year range & MP3 preview availability
+ *   - Generating Spotify-style Auto Graph Playlists
  */
 
 export type WorkerRequest =
-  | { id: number; type: "INIT"; dataUrl: string; pageSize: number }
+  | { id: number; type: "INIT"; dataUrl: string; pageSize: number; albumPageSize: number }
   | {
       id: number;
       type: "SORT";
-      feature: AudioFeatureKey;
+      feature: SortFieldKey;
       direction: SortDirection;
       algorithm: SortAlgorithmType;
       page: number;
       pageSize: number;
       onlyWithPreview: boolean;
+      minYear: number | null;
+      maxYear: number | null;
     }
   | {
       id: number;
@@ -51,6 +64,8 @@ export type WorkerRequest =
       page: number;
       pageSize: number;
       onlyWithPreview: boolean;
+      minYear: number | null;
+      maxYear: number | null;
     }
   | {
       id: number;
@@ -58,6 +73,20 @@ export type WorkerRequest =
       query: string;
       algorithm: SearchAlgorithmType;
       limit: number;
+    }
+  | {
+      id: number;
+      type: "GET_ALBUMS";
+      page: number;
+      pageSize: number;
+      sortBy: AlbumSortKey;
+      onlyMultiTrack: boolean;
+      query: string;
+    }
+  | {
+      id: number;
+      type: "GET_ALBUM_DETAIL";
+      albumId: string;
     }
   | {
       id: number;
@@ -88,6 +117,10 @@ export type WorkerResponse =
       trieNodeCount: number;
       indexBuildMs: number;
       recommendedPlaylists: RecommendedPlaylist[];
+      popularityInsights: PopularityInsights;
+      albums: AlbumSummary[];
+      totalAlbums: number;
+      availableYears: number[];
     }
   | {
       id: number;
@@ -109,6 +142,17 @@ export type WorkerResponse =
     }
   | {
       id: number;
+      type: "ALBUMS_RESULT";
+      albums: AlbumSummary[];
+      totalAlbums: number;
+    }
+  | {
+      id: number;
+      type: "ALBUM_DETAIL_RESULT";
+      detail: AlbumDetailData | null;
+    }
+  | {
+      id: number;
       type: "PLAYLIST_UPDATED";
       playlist: RecommendedPlaylist;
     }
@@ -127,14 +171,73 @@ let allSongs: Song[] = [];
 let activeSortedSongs: Song[] = [];
 let trieIndex: MusicTrie | null = null;
 let binaryIndex: MusicBinarySearchIndex | null = null;
+let albumStore: AlbumIndexStore | null = null;
 
-function slicePage(
+// Cache sorted album lists by sort key so pagination & filtering remain instant
+const sortedAlbumCache = new Map<AlbumSortKey, AlbumSummary[]>();
+
+function getSortedAlbums(sortBy: AlbumSortKey): AlbumSummary[] {
+  if (!albumStore) return [];
+  let cached = sortedAlbumCache.get(sortBy);
+  if (!cached) {
+    cached = sortAlbums(albumStore.albums, sortBy);
+    sortedAlbumCache.set(sortBy, cached);
+  }
+  return cached;
+}
+
+function queryAlbumsPage(
+  page: number,
+  pageSize: number,
+  sortBy: AlbumSortKey,
+  onlyMultiTrack: boolean,
+  rawQuery: string
+): { albums: AlbumSummary[]; totalAlbums: number } {
+  const source = getSortedAlbums(sortBy);
+  const q = rawQuery.trim().toLowerCase();
+  const start = (page - 1) * pageSize;
+  const end = start + pageSize;
+
+  if (!onlyMultiTrack && !q) {
+    return {
+      albums: source.slice(start, end),
+      totalAlbums: source.length,
+    };
+  }
+
+  const pageItems: AlbumSummary[] = [];
+  let matched = 0;
+
+  for (let i = 0; i < source.length; i++) {
+    const alb = source[i];
+    if (onlyMultiTrack && alb.trackCount < 2) continue;
+    if (
+      q &&
+      !alb.album.toLowerCase().includes(q) &&
+      !alb.artist.toLowerCase().includes(q)
+    ) {
+      continue;
+    }
+    if (matched >= start && matched < end) {
+      pageItems.push(alb);
+    }
+    matched++;
+  }
+
+  return { albums: pageItems, totalAlbums: matched };
+}
+
+function sliceFilteredPage(
   source: readonly Song[],
   page: number,
   pageSize: number,
-  onlyWithPreview: boolean
+  onlyWithPreview: boolean,
+  minYear: number | null,
+  maxYear: number | null
 ): { songs: Song[]; totalItems: number } {
-  if (!onlyWithPreview) {
+  const hasYearFilter = minYear !== null || maxYear !== null;
+
+  if (!onlyWithPreview && !hasYearFilter) {
     const start = (page - 1) * pageSize;
     return {
       songs: source.slice(start, start + pageSize),
@@ -148,22 +251,22 @@ function slicePage(
   let matched = 0;
 
   for (let i = 0; i < source.length; i++) {
-    if (source[i].preview) {
-      if (matched >= start && matched < end) {
-        pageItems.push(source[i]);
-      }
-      matched++;
+    const s = source[i];
+    if (onlyWithPreview && !s.preview) continue;
+    if (hasYearFilter) {
+      if (s.year === null) continue;
+      if (minYear !== null && s.year < minYear) continue;
+      if (maxYear !== null && s.year > maxYear) continue;
     }
+    if (matched >= start && matched < end) {
+      pageItems.push(s);
+    }
+    matched++;
   }
 
   return { songs: pageItems, totalItems: matched };
 }
 
-/**
- * Picks a distinct seed track matching a given audio vibe predicate.
- * Scans manually (no Array.prototype.filter) with an optional random offset
- * for refreshing mixes.
- */
 function pickVibeSeed(
   songs: readonly Song[],
   usedIds: Set<number>,
@@ -174,7 +277,16 @@ function pickVibeSeed(
   for (let i = 0; i < songs.length && candidates.length < 40; i++) {
     const s = songs[i];
     if (usedIds.has(s.idx)) continue;
-    if (s.preview && s.img && predicate(s)) {
+    if (
+      s.preview &&
+      s.img &&
+      s.danceability !== null &&
+      s.energy !== null &&
+      s.valence !== null &&
+      s.acousticness !== null &&
+      s.loudness !== null &&
+      predicate(s)
+    ) {
       candidates.push(s);
     }
   }
@@ -195,11 +307,13 @@ function buildCuratedGraphPlaylists(
 ): RecommendedPlaylist[] {
   const used = new Set<number>();
 
-  // 1. High Energy Pulse (Dijkstra + Euclidean)
   const energySeed = pickVibeSeed(
     songs,
     used,
-    (s) => s.energy >= 0.78 && s.danceability >= 0.62 && s.loudness > -7,
+    (s) =>
+      (s.energy ?? 0) >= 0.78 &&
+      (s.danceability ?? 0) >= 0.62 &&
+      (s.loudness ?? -60) > -7,
     seedOffset
   );
   const energyGraph = generateSmartPlaylistGraph(songs, energySeed, {
@@ -208,11 +322,10 @@ function buildCuratedGraphPlaylists(
     metric: "euclidean",
   });
 
-  // 2. Feel-Good Groove (Dijkstra + Euclidean)
   const grooveSeed = pickVibeSeed(
     songs,
     used,
-    (s) => s.valence >= 0.72 && s.danceability >= 0.74,
+    (s) => (s.valence ?? 0) >= 0.72 && (s.danceability ?? 0) >= 0.74,
     seedOffset + 3
   );
   const grooveGraph = generateSmartPlaylistGraph(songs, grooveSeed, {
@@ -221,11 +334,13 @@ function buildCuratedGraphPlaylists(
     metric: "euclidean",
   });
 
-  // 3. Midnight Acoustic & Chill (Dijkstra + Cosine)
   const chillSeed = pickVibeSeed(
     songs,
     used,
-    (s) => s.acousticness >= 0.65 && s.energy <= 0.48 && s.valence <= 0.55,
+    (s) =>
+      (s.acousticness ?? 0) >= 0.65 &&
+      (s.energy ?? 1) <= 0.48 &&
+      (s.valence ?? 1) <= 0.55,
     seedOffset + 5
   );
   const chillGraph = generateSmartPlaylistGraph(songs, chillSeed, {
@@ -234,11 +349,14 @@ function buildCuratedGraphPlaylists(
     metric: "cosine",
   });
 
-  // 4. Late Night Electronic / Dark Vibe (BFS Wave + Euclidean)
   const lateNightSeed = pickVibeSeed(
     songs,
     used,
-    (s) => s.energy >= 0.55 && s.energy <= 0.8 && s.valence <= 0.42 && s.danceability >= 0.58,
+    (s) =>
+      (s.energy ?? 0) >= 0.55 &&
+      (s.energy ?? 1) <= 0.8 &&
+      (s.valence ?? 1) <= 0.42 &&
+      (s.danceability ?? 0) >= 0.58,
     seedOffset + 7
   );
   const lateNightGraph = generateSmartPlaylistGraph(songs, lateNightSeed, {
@@ -297,18 +415,50 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const hydrated = hydrateCompactDataset(payload);
       allSongs = hydrated.songs;
 
-      // Build Trie & Merge-Sorted Binary Search Index off main thread
+      // Build Trie & Merge-Sorted Binary Search Index over all 65,795 rows
       trieIndex = new MusicTrie(allSongs);
       binaryIndex = new MusicBinarySearchIndex(allSongs);
-      const indexBuildMs = Number((performance.now() - t0).toFixed(1));
 
-      // Initial default sort by danceability descending using manual Merge Sort
-      const initialSort = mergeSortSongs(allSongs, "danceability", "desc");
+      // Compute exact Popularity Insights across all 65,795 rows
+      const popularityInsights = computePopularityInsights(allSongs, 25);
+
+      // Build Album Collection grouped strictly by (album, artist)
+      sortedAlbumCache.clear();
+      albumStore = buildAlbumCollection(allSongs);
+      const initialAlbumsPage = queryAlbumsPage(
+        1,
+        msg.albumPageSize,
+        "tracks",
+        true,
+        ""
+      );
+
+      // Extract unique sorted release years descending for the Year filter dropdown
+      const yearSet = new Set<number>();
+      for (let i = 0; i < allSongs.length; i++) {
+        const y = allSongs[i].year;
+        if (y !== null) yearSet.add(y);
+      }
+      const availableYears = mergeSortGeneric(
+        Array.from(yearSet),
+        (a, b) => b - a
+      );
+
+      // Default sort: Popularity Highest -> Lowest using manual Merge Sort
+      const initialSort = mergeSortSongs(allSongs, "popularity", "desc");
       activeSortedSongs = initialSort.songs;
 
-      // Auto-generate 4 Spotify-style playlists using our Weighted Graph Engine
       const recommendedPlaylists = buildCuratedGraphPlaylists(allSongs, 10, 0);
-      const pageData = slicePage(activeSortedSongs, 1, msg.pageSize, false);
+      const pageData = sliceFilteredPage(
+        activeSortedSongs,
+        1,
+        msg.pageSize,
+        false,
+        null,
+        null
+      );
+
+      const indexBuildMs = Number((performance.now() - t0).toFixed(1));
 
       const out: WorkerResponse = {
         id: msg.id,
@@ -320,6 +470,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         trieNodeCount: trieIndex.nodeCount,
         indexBuildMs,
         recommendedPlaylists,
+        popularityInsights,
+        albums: initialAlbumsPage.albums,
+        totalAlbums: initialAlbumsPage.totalAlbums,
+        availableYears,
       };
       self.postMessage(out);
       return;
@@ -332,11 +486,13 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           : mergeSortSongs(allSongs, msg.feature, msg.direction);
 
       activeSortedSongs = sortRes.songs;
-      const pageData = slicePage(
+      const pageData = sliceFilteredPage(
         activeSortedSongs,
         msg.page,
         msg.pageSize,
-        msg.onlyWithPreview
+        msg.onlyWithPreview,
+        msg.minYear,
+        msg.maxYear
       );
 
       const out: WorkerResponse = {
@@ -351,11 +507,13 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (msg.type === "GET_PAGE") {
-      const pageData = slicePage(
+      const pageData = sliceFilteredPage(
         activeSortedSongs,
         msg.page,
         msg.pageSize,
-        msg.onlyWithPreview
+        msg.onlyWithPreview,
+        msg.minYear,
+        msg.maxYear
       );
       const out: WorkerResponse = {
         id: msg.id,
@@ -388,6 +546,67 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return;
     }
 
+    if (msg.type === "GET_ALBUMS") {
+      const res = queryAlbumsPage(
+        msg.page,
+        msg.pageSize,
+        msg.sortBy,
+        msg.onlyMultiTrack,
+        msg.query
+      );
+      const out: WorkerResponse = {
+        id: msg.id,
+        type: "ALBUMS_RESULT",
+        albums: res.albums,
+        totalAlbums: res.totalAlbums,
+      };
+      self.postMessage(out);
+      return;
+    }
+
+    if (msg.type === "GET_ALBUM_DETAIL") {
+      if (!albumStore) {
+        self.postMessage({
+          id: msg.id,
+          type: "ALBUM_DETAIL_RESULT",
+          detail: null,
+        } satisfies WorkerResponse);
+        return;
+      }
+      const summary = albumStore.albumById.get(msg.albumId);
+      const indices = albumStore.trackIndicesByAlbumId.get(msg.albumId);
+      if (!summary || !indices) {
+        self.postMessage({
+          id: msg.id,
+          type: "ALBUM_DETAIL_RESULT",
+          detail: null,
+        } satisfies WorkerResponse);
+        return;
+      }
+
+      const rawTracks: Song[] = new Array(indices.length);
+      for (let i = 0; i < indices.length; i++) {
+        rawTracks[i] = allSongs[indices[i]];
+      }
+      // Order album tracklist by popularity descending so standout tracks surface clearly
+      const tracks = mergeSortGeneric(
+        rawTracks,
+        (a, b) => (b.popularity ?? -1) - (a.popularity ?? -1)
+      );
+
+      const detail: AlbumDetailData = {
+        ...summary,
+        tracks,
+      };
+      const out: WorkerResponse = {
+        id: msg.id,
+        type: "ALBUM_DETAIL_RESULT",
+        detail,
+      };
+      self.postMessage(out);
+      return;
+    }
+
     if (msg.type === "BUILD_CUSTOM_PLAYLIST") {
       let seedSong: Song | undefined;
       if (msg.seedIdx !== undefined && allSongs[msg.seedIdx]) {
@@ -411,7 +630,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         id: msg.playlistId,
         badge: msg.badge,
         title: msg.title,
-        subtitle: `Disusun otomatis dari "${finalSeed.name}" (${finalSeed.artist}) • ${graph.smoothnessScore}% kemiripan fitur audio.`,
+        subtitle: `Disusun otomatis dari "${finalSeed.name}" (${finalSeed.artist || "Unknown Artist"}) • ${graph.smoothnessScore}% kemiripan fitur audio.`,
         theme: "strawberry",
         graph,
       };

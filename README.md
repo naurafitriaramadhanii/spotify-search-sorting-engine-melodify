@@ -1,8 +1,8 @@
 # MELODIFY — Spotify Music Explorer & Smart Graph Playlist Engine
 
-Aplikasi web **Music Explorer & Smart Playlist Generator** modern berbasis **Next.js (App Router) + TypeScript + Tailwind CSS** yang mengolah dataset Spotify **`Music.csv` (65.795 lagu)** dengan implementasi **algoritma & struktur data manual (from scratch)** tanpa bergantung pada `.sort()` maupun `.filter()` bawaan JavaScript untuk fitur utamanya.
+Aplikasi web **Music Explorer & Smart Playlist Generator** modern berbasis **Next.js (App Router) + TypeScript + Tailwind CSS** yang mengolah seluruh **65.795 lagu (25 kolom)** dari dataset Spotify **`Music_enriched.csv`** dengan implementasi **algoritma & struktur data manual (from scratch)** tanpa bergantung pada `.sort()` maupun `.filter()` bawaan JavaScript untuk fitur utamanya.
 
-Mengusung tampilan modern bergaya **Spotify Web** dengan kartu lagu *borderless pop-up* yang bersih dan skema warna **solid tanpa gradasi** (**Corset** `#000000`, **Damask** `#220C12`, **Rose** `#430102`, dan **Rosary** `#EBE0C2`), logo piringan **Vinyl** dengan tipografi **Montserrat**, fitur **Favorites**, **Rekomendasi Playlist Otomatis ala Spotify berbasis Graph**, dan **Integrasi langsung ke Spotify (`spotify_id`)**.
+Mengusung tampilan modern bergaya **Spotify Web** dengan kartu lagu *borderless pop-up* bercahaya glow dan skema warna **solid tanpa gradasi** (**Corset** `#000000`, **Damask** `#220C12`, **Rose** `#430102`, dan **Rosary** `#EBE0C2`), logo piringan **Vinyl** dengan tipografi **Montserrat**, fitur **Song Popularity Insights & Charts**, **Album Collection** (dikelompokkan berdasarkan `album + artist`), **Release Year Sorting & Filtering**, **Favorites**, **Rekomendasi Playlist Otomatis berbasis Graph**, serta **Integrasi langsung ke Spotify (`spotify_id`)**.
 
 ---
 

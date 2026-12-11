@@ -3,7 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  BarChart3,
   Compass,
+  Disc3,
   Heart,
   Play,
   Search,
@@ -13,7 +15,7 @@ import {
 import { getSpotifyTrackUrl, SpotifyIcon } from "@/lib/spotify";
 import type { SearchResult, Song } from "@/types/music";
 
-export type ActiveTab = "discover" | "favorites";
+export type ActiveTab = "discover" | "albums" | "popularity" | "favorites";
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -83,11 +85,42 @@ export function Navbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const navItems: Array<{
+    id: ActiveTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
+    { id: "discover", label: "Discover", icon: <Compass className="h-4 w-4" /> },
+    { id: "albums", label: "Albums", icon: <Disc3 className="h-4 w-4" /> },
+    {
+      id: "popularity",
+      label: "Popularity",
+      icon: <BarChart3 className="h-4 w-4" />,
+    },
+    {
+      id: "favorites",
+      label: "Favorites",
+      icon: (
+        <Heart
+          className={`h-4 w-4 ${
+            activeTab === "favorites"
+              ? "fill-[#430102] text-[#430102]"
+              : favoriteCount > 0
+              ? "fill-[#EBE0C2] text-[#EBE0C2]"
+              : ""
+          }`}
+        />
+      ),
+      badge: favoriteCount,
+    },
+  ];
+
   return (
     <header className="sticky top-0 z-50 w-full bg-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Left: Vinyl Disc Logo + Montserrat "Melodify" Brand Title + Discover/Favorites Nav */}
-        <div className="flex items-center gap-6 lg:gap-8">
+        {/* Left: Vinyl Disc Logo + Montserrat "Melodify" Brand Title + Nav */}
+        <div className="flex items-center gap-5 lg:gap-7">
           <button
             type="button"
             onClick={() => onTabChange("discover")}
@@ -107,58 +140,39 @@ export function Navbar({
 
           <nav
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-2"
+            className="hidden lg:flex items-center gap-1.5"
           >
-            <button
-              type="button"
-              onClick={() => onTabChange("discover")}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-all ${
-                activeTab === "discover"
-                  ? "bg-[#EBE0C2] text-[#000000]"
-                  : "bg-[#220C12] text-[#EBE0C2]/80 hover:bg-[#430102] hover:text-[#EBE0C2]"
-              }`}
-            >
-              <Compass className="h-4 w-4" />
-              Discover
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onTabChange("favorites")}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-all ${
-                activeTab === "favorites"
-                  ? "bg-[#EBE0C2] text-[#000000]"
-                  : "bg-[#220C12] text-[#EBE0C2]/80 hover:bg-[#430102] hover:text-[#EBE0C2]"
-              }`}
-            >
-              <Heart
-                className={`h-4 w-4 ${
-                  activeTab === "favorites"
-                    ? "fill-[#430102] text-[#430102]"
-                    : favoriteCount > 0
-                    ? "fill-[#EBE0C2] text-[#EBE0C2]"
-                    : ""
-                }`}
-              />
-              Favorites
-              <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                  activeTab === "favorites"
-                    ? "bg-[#430102] text-[#EBE0C2]"
-                    : "bg-[#430102] text-[#EBE0C2]"
-                }`}
-              >
-                {favoriteCount}
-              </span>
-            </button>
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold transition-all ${
+                    isActive
+                      ? "bg-[#EBE0C2] text-[#000000]"
+                      : "bg-[#220C12] text-[#EBE0C2]/80 hover:bg-[#430102] hover:text-[#EBE0C2]"
+                  }`}
+                >
+                  {item.icon}
+                  {item.label}
+                  {item.badge !== undefined && (
+                    <span className="rounded-full bg-[#430102] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#EBE0C2]">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </div>
 
         {/* Right: High-Contrast Solid Rosary (#EBE0C2) Search Bar + Favorites Quick Button */}
-        <div className="flex flex-1 md:flex-none items-center justify-end gap-3">
+        <div className="flex flex-1 lg:flex-none items-center justify-end gap-3">
           <div
             ref={dropdownRef}
-            className="relative z-[100] w-full max-w-md md:w-[360px] lg:w-[440px]"
+            className="relative z-[100] w-full max-w-md lg:w-[370px] xl:w-[420px]"
           >
             {/* Solid High-Contrast Pill Search Bar */}
             <div className="flex items-center rounded-full bg-[#EBE0C2] px-4 py-2.5 shadow-md transition-all focus-within:ring-2 focus-within:ring-[#430102]">
@@ -195,10 +209,9 @@ export function Navbar({
               )}
             </div>
 
-            {/* 100% SOLID High Z-Index Search Results Dropdown (Damask #220C12 + Rose #430102) */}
+            {/* 100% SOLID High Z-Index Search Results Dropdown */}
             {dropdownOpen && (
               <div className="absolute right-0 mt-2.5 z-[110] w-full min-w-[320px] sm:w-[480px] overflow-hidden rounded-3xl bg-[#220C12] shadow-[0_28px_70px_rgba(0,0,0,0.98)] ring-1 ring-[#430102]">
-                {/* Solid Top Status Strip */}
                 <div className="flex items-center justify-between gap-2 bg-[#430102] px-4 py-2.5 text-xs">
                   <div className="flex items-center gap-2 font-bold text-[#EBE0C2]">
                     <Zap className="h-3.5 w-3.5 text-[#EBE0C2]" />
@@ -212,17 +225,16 @@ export function Navbar({
                     </span>
                   ) : (
                     <span className="font-mono text-[11px] text-[#EBE0C2]/75">
-                      Trie Index Ready
+                      65,795 Tracks Indexed
                     </span>
                   )}
                 </div>
 
-                {/* Solid Results Container */}
                 <div className="max-h-[390px] overflow-y-auto bg-[#220C12] p-2.5">
                   {!searchQuery.trim() ? (
                     <div className="px-3 py-5 text-center">
                       <p className="text-xs font-bold text-[#EBE0C2]">
-                        Cari dari 24.000+ lagu &amp; artis Spotify
+                        Cari dari 65.795 lagu &amp; artis Spotify
                       </p>
                       <p className="mt-1 text-[11px] text-[#EBE0C2]/65">
                         Klik salah satu lagu untuk melihat detail lengkap, memutar
@@ -275,14 +287,12 @@ export function Navbar({
                               aria-label={`Play ${song.name}`}
                               className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#000000]"
                             >
-                              {song.img && (
-                                <img
-                                  src={song.img}
-                                  alt={song.name}
-                                  className="h-full w-full object-cover"
-                                  loading="lazy"
-                                />
-                              )}
+                              <img
+                                src={song.img || "/images/vinyl-logo.png"}
+                                alt={song.name}
+                                className="h-full w-full object-cover"
+                                loading="lazy"
+                              />
                               <span className="absolute inset-0 flex items-center justify-center bg-[#000000]/75 opacity-0 transition-opacity group-hover:opacity-100">
                                 <Play className="h-4 w-4 fill-[#EBE0C2] text-[#EBE0C2]" />
                               </span>
@@ -293,11 +303,18 @@ export function Navbar({
                                 {song.name}
                               </p>
                               <p className="truncate text-xs text-[#EBE0C2]/65">
-                                {song.artist}
+                                {song.artist || "Unknown Artist"}
+                                {song.year ? ` • ${song.year}` : ""}
                               </p>
                             </div>
 
                             <div className="flex items-center gap-1.5">
+                              {song.popularity !== null && (
+                                <span className="hidden sm:inline-flex rounded-full bg-[#220C12] px-2 py-0.5 font-mono text-[10px] font-bold text-[#EBE0C2]">
+                                  Pop {song.popularity}
+                                </span>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -346,56 +363,30 @@ export function Navbar({
               </div>
             )}
           </div>
-
-          {/* Right CTA Pill -> Favorites Shortcut */}
-          <button
-            type="button"
-            onClick={() => onTabChange("favorites")}
-            className={`hidden sm:inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-extrabold transition-all hover:scale-[1.03] active:scale-[0.98] ${
-              activeTab === "favorites"
-                ? "bg-[#EBE0C2] text-[#000000]"
-                : "bg-[#430102] text-[#EBE0C2] hover:bg-[#EBE0C2] hover:text-[#000000]"
-            }`}
-          >
-            <Heart
-              className={`h-3.5 w-3.5 ${
-                favoriteCount > 0 ? "fill-current" : ""
-              }`}
-            />
-            <span>Favorites</span>
-            <span className="rounded-full bg-[#000000]/25 px-1.5 py-0.5 font-mono text-[10px]">
-              {favoriteCount}
-            </span>
-          </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Tabs */}
-      <div className="flex items-center gap-2 bg-[#000000] px-4 pb-2.5 md:hidden">
-        <button
-          type="button"
-          onClick={() => onTabChange("discover")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
-            activeTab === "discover"
-              ? "bg-[#EBE0C2] text-[#000000]"
-              : "bg-[#220C12] text-[#EBE0C2]"
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5" />
-          Discover
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange("favorites")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
-            activeTab === "favorites"
-              ? "bg-[#EBE0C2] text-[#000000]"
-              : "bg-[#220C12] text-[#EBE0C2]"
-          }`}
-        >
-          <Heart className="h-3.5 w-3.5" />
-          Favorites ({favoriteCount})
-        </button>
+      {/* Tablet / Mobile Navigation Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto bg-[#000000] px-4 pb-2.5 lg:hidden">
+        {navItems.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onTabChange(item.id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-[#EBE0C2] text-[#000000]"
+                  : "bg-[#220C12] text-[#EBE0C2]"
+              }`}
+            >
+              {item.icon}
+              {item.label}
+              {item.badge !== undefined && <span>({item.badge})</span>}
+            </button>
+          );
+        })}
       </div>
     </header>
   );
