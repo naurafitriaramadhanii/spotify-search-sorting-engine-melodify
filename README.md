@@ -33,9 +33,9 @@ Mengusung tampilan modern bergaya **Spotify Web** dengan kartu lagu *borderless 
 
 ```text
 .
-├── public/data/tracks.min.json               # Dataset terkompresi (24.000 track, ~1.2 MB gzip)
+├── public/data/tracks.enriched.json               # Dataset terkompresi (24.000 track, ~1.2 MB gzip)
 ├── scripts/
-│   ├── preprocess-music.mjs                  # Pipeline Music.csv(.zip) -> tracks.min.json
+│   ├── preprocess-music.mjs                  # Pipeline Music.csv(.zip) -> tracks.enriched.json
 │   └── verify-algorithms.ts                  # Automated algorithm test & benchmark suite
 ├── src/
 │   ├── algorithms/

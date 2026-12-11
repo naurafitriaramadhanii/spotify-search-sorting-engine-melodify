@@ -29,7 +29,7 @@ import { hydrateCompactDataset } from "../src/lib/dataset";
 import type { CompactDatasetPayload } from "../src/types/music";
 
 function main() {
-  const dataPath = path.join(process.cwd(), "public", "data", "tracks.min.json");
+  const dataPath = path.join(process.cwd(), "public", "data", "tracks.enriched.json");
   const raw = JSON.parse(fs.readFileSync(dataPath, "utf8")) as CompactDatasetPayload;
   const { meta, songs } = hydrateCompactDataset(raw);
 

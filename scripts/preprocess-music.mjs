@@ -21,7 +21,7 @@ import path from "node:path";
 const ROOT = process.cwd();
 const ENRICHED_CSV_PATH = path.join(ROOT, "Music_enriched.csv");
 const OUT_DIR = path.join(ROOT, "public", "data");
-const OUT_FILE = path.join(OUT_DIR, "tracks.min.json");
+const OUT_FILE = path.join(OUT_DIR, "tracks.enriched.json");
 
 const IMG_PREFIX = "https://i.scdn.co/image/";
 const PREVIEW_PREFIX = "https://p.scdn.co/mp3-preview/";

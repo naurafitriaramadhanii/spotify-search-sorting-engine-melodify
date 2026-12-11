@@ -300,7 +300,7 @@ export function useMusicEngine() {
       }));
     };
 
-    const dataUrl = `${window.location.origin}/data/tracks.min.json`;
+    const dataUrl = `${window.location.origin}/data/tracks.enriched.json?v=65795`;
     const id = ++reqIdRef.current;
     worker.postMessage({
       id,

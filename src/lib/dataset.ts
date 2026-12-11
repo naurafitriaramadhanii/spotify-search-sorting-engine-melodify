@@ -9,7 +9,7 @@ export function parseReleaseDateNumeric(
   releaseDate: string,
   year: number | null
 ): number | null {
-  if (releaseDate) {
+  if (typeof releaseDate === "string" && releaseDate.length >= 4) {
     const parts = releaseDate.split("-");
     const y = parseInt(parts[0] || "", 10);
     if (Number.isFinite(y) && y >= 1800 && y <= 2035) {
@@ -20,15 +20,35 @@ export function parseReleaseDateNumeric(
       return y * 10000 + safeM * 100 + safeD;
     }
   }
-  if (year !== null && Number.isFinite(year)) {
+  if (typeof year === "number" && Number.isFinite(year)) {
     return year * 10000 + 101;
   }
   return null;
 }
 
+function resolveImgUrl(raw: unknown, prefix: string): string {
+  if (typeof raw !== "string" || !raw) return "";
+  return raw.startsWith("http") ? raw : `${prefix}${raw}`;
+}
+
+function resolvePreviewUrl(
+  raw: unknown,
+  prefix: string,
+  suffix: string
+): string {
+  if (typeof raw !== "string" || !raw) return "";
+  if (raw.startsWith("http")) return raw;
+  return raw.includes("?") ? `${prefix}${raw}` : `${prefix}${raw}${suffix}`;
+}
+
+function safeNum(val: unknown): number | null {
+  return typeof val === "number" && Number.isFinite(val) ? val : null;
+}
+
 /**
- * Hydrates the compact dictionary-encoded payload (`public/data/tracks.min.json`)
+ * Hydrates the compact dictionary-encoded payload (`public/data/tracks.enriched.json`)
  * back into 65,795 typed `Song` objects safely preserving null values.
+ * Includes defensive runtime guards against malformed or cached payloads.
  *
  * Time Complexity : O(N)
  * Space Complexity: O(N)
@@ -37,23 +57,27 @@ export function hydrateCompactDataset(payload: CompactDatasetPayload): {
   meta: DatasetMeta;
   songs: Song[];
 } {
-  const { meta, artists, albums, tracks } = payload;
-  const imgPrefix = meta.imgPrefix;
-  const previewPrefix = meta.previewPrefix;
-  const previewSuffix = meta.previewSuffix;
+  const { meta, tracks } = payload;
+  const artists = Array.isArray(payload.artists) ? payload.artists : [];
+  const albums = Array.isArray(payload.albums) ? payload.albums : [];
+  const imgPrefix = meta?.imgPrefix || "https://i.scdn.co/image/";
+  const previewPrefix = meta?.previewPrefix || "https://p.scdn.co/mp3-preview/";
+  const previewSuffix = meta?.previewSuffix || "";
 
   const songs: Song[] = new Array(tracks.length);
   for (let i = 0; i < tracks.length; i++) {
-    const t = tracks[i];
-    const name = t[1];
-    const artistIdx = t[2];
-    const albumIdx = t[3];
-    const imgHash = t[4];
-    const prevHash = t[5];
-    const year = t[16];
-    const releaseDate = t[17];
+    const t = tracks[i] as unknown[];
+    const spotifyId = typeof t[0] === "string" ? t[0] : "";
+    const name = typeof t[1] === "string" ? t[1] : "";
 
-    const artist = artistIdx >= 0 ? artists[artistIdx] ?? "" : "";
+    const artistIdx = typeof t[2] === "number" ? t[2] : -1;
+    const albumIdx = typeof t[3] === "number" ? t[3] : -1;
+    const artist =
+      artistIdx >= 0
+        ? artists[artistIdx] ?? ""
+        : typeof t[2] === "string"
+        ? t[2]
+        : "";
     const album =
       albumIdx === -2
         ? name
@@ -61,34 +85,27 @@ export function hydrateCompactDataset(payload: CompactDatasetPayload): {
         ? albums[albumIdx] ?? ""
         : "";
 
+    const year = safeNum(t[16]);
+    const releaseDate = typeof t[17] === "string" ? t[17] : "";
+
     songs[i] = {
       idx: i,
-      spotify_id: t[0],
+      spotify_id: spotifyId,
       name,
       artist,
       album,
-      img: imgHash
-        ? imgHash.startsWith("http")
-          ? imgHash
-          : `${imgPrefix}${imgHash}`
-        : "",
-      preview: prevHash
-        ? prevHash.startsWith("http")
-          ? prevHash
-          : prevHash.includes("?")
-          ? `${previewPrefix}${prevHash}`
-          : `${previewPrefix}${prevHash}${previewSuffix}`
-        : "",
-      danceability: t[6],
-      energy: t[7],
-      loudness: t[8],
-      speechiness: t[9],
-      acousticness: t[10],
-      instrumentalness: t[11],
-      liveness: t[12],
-      valence: t[13],
-      popularity: t[14],
-      duration_ms: t[15],
+      img: resolveImgUrl(t[4], imgPrefix),
+      preview: resolvePreviewUrl(t[5], previewPrefix, previewSuffix),
+      danceability: safeNum(t[6]),
+      energy: safeNum(t[7]),
+      loudness: safeNum(t[8]),
+      speechiness: safeNum(t[9]),
+      acousticness: safeNum(t[10]),
+      instrumentalness: safeNum(t[11]),
+      liveness: safeNum(t[12]),
+      valence: safeNum(t[13]),
+      popularity: safeNum(t[14]),
+      duration_ms: safeNum(t[15]),
       year,
       release_date: releaseDate,
       releaseDateNum: parseReleaseDateNumeric(releaseDate, year),
