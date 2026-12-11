@@ -5,16 +5,14 @@ import {
   MusicBinarySearchIndex,
   MusicTrie,
   quickSortSongs,
-  runFullAlgorithmBenchmark,
 } from "@/algorithms";
 import { hydrateCompactDataset } from "@/lib/dataset";
 import type {
   AudioFeatureKey,
-  BenchmarkReport,
   CompactDatasetPayload,
   DatasetMeta,
   GraphAlgorithmType,
-  GraphPlaylistResult,
+  RecommendedPlaylist,
   SearchAlgorithmType,
   SearchResult,
   SimilarityMetricType,
@@ -27,12 +25,12 @@ import type {
 /**
  * Dedicated Client-Side Web Worker for Melodify
  * ---------------------------------------------
- * Runs all heavy data operations off the main UI thread:
+ * Runs all heavy data structures & algorithms off the main UI thread:
  *   - Fetching & hydrating 24,000+ Spotify tracks from /data/tracks.min.json
  *   - Indexing Trie (Prefix Tree) + Merge-Sorted Binary Search Tables
  *   - Running manual Merge Sort & 3-Way Quick Sort over the full dataset
- *   - Running Weighted Similarity Graph (Adjacency List) + Dijkstra / BFS
- *   - Executing live head-to-head Algorithm Benchmarks
+ *   - Automatically generating Spotify-style Recommended Playlists via Weighted
+ *     Similarity Graph (Adjacency List + Dijkstra / BFS)
  */
 
 export type WorkerRequest =
@@ -63,18 +61,19 @@ export type WorkerRequest =
     }
   | {
       id: number;
-      type: "BUILD_GRAPH";
-      seedIdx: number;
+      type: "BUILD_CUSTOM_PLAYLIST";
+      seedIdx?: number;
+      seedSpotifyId?: string;
+      playlistId: string;
+      title: string;
+      badge: string;
       playlistLength: number;
       algorithm: GraphAlgorithmType;
       metric: SimilarityMetricType;
     }
   | {
       id: number;
-      type: "RUN_BENCHMARK";
-      searchQuery: string;
-      sortFeature: AudioFeatureKey;
-      seedIdx: number;
+      type: "SHUFFLE_RECOMMENDATIONS";
       playlistLength: number;
     };
 
@@ -88,7 +87,7 @@ export type WorkerResponse =
       sortMetrics: SortMetrics;
       trieNodeCount: number;
       indexBuildMs: number;
-      defaultGraph: GraphPlaylistResult;
+      recommendedPlaylists: RecommendedPlaylist[];
     }
   | {
       id: number;
@@ -110,13 +109,13 @@ export type WorkerResponse =
     }
   | {
       id: number;
-      type: "GRAPH_RESULT";
-      result: GraphPlaylistResult;
+      type: "PLAYLIST_UPDATED";
+      playlist: RecommendedPlaylist;
     }
   | {
       id: number;
-      type: "BENCHMARK_RESULT";
-      report: BenchmarkReport;
+      type: "RECOMMENDATIONS_SHUFFLED";
+      recommendedPlaylists: RecommendedPlaylist[];
     }
   | {
       id: number;
@@ -143,7 +142,6 @@ function slicePage(
     };
   }
 
-  // Manual single-pass filter + slice (no Array.prototype.filter)
   const start = (page - 1) * pageSize;
   const end = start + pageSize;
   const pageItems: Song[] = [];
@@ -159,6 +157,130 @@ function slicePage(
   }
 
   return { songs: pageItems, totalItems: matched };
+}
+
+/**
+ * Picks a distinct seed track matching a given audio vibe predicate.
+ * Scans manually (no Array.prototype.filter) with an optional random offset
+ * for refreshing mixes.
+ */
+function pickVibeSeed(
+  songs: readonly Song[],
+  usedIds: Set<number>,
+  predicate: (s: Song) => boolean,
+  offset = 0
+): Song {
+  const candidates: Song[] = [];
+  for (let i = 0; i < songs.length && candidates.length < 40; i++) {
+    const s = songs[i];
+    if (usedIds.has(s.idx)) continue;
+    if (s.preview && s.img && predicate(s)) {
+      candidates.push(s);
+    }
+  }
+  if (candidates.length > 0) {
+    const picked = candidates[offset % candidates.length];
+    usedIds.add(picked.idx);
+    return picked;
+  }
+  const fallback = songs[offset % songs.length];
+  usedIds.add(fallback.idx);
+  return fallback;
+}
+
+function buildCuratedGraphPlaylists(
+  songs: readonly Song[],
+  playlistLength = 10,
+  seedOffset = 0
+): RecommendedPlaylist[] {
+  const used = new Set<number>();
+
+  // 1. High Energy Pulse (Dijkstra + Euclidean)
+  const energySeed = pickVibeSeed(
+    songs,
+    used,
+    (s) => s.energy >= 0.78 && s.danceability >= 0.62 && s.loudness > -7,
+    seedOffset
+  );
+  const energyGraph = generateSmartPlaylistGraph(songs, energySeed, {
+    playlistLength,
+    algorithm: "dijkstra",
+    metric: "euclidean",
+  });
+
+  // 2. Feel-Good Groove (Dijkstra + Euclidean)
+  const grooveSeed = pickVibeSeed(
+    songs,
+    used,
+    (s) => s.valence >= 0.72 && s.danceability >= 0.74,
+    seedOffset + 3
+  );
+  const grooveGraph = generateSmartPlaylistGraph(songs, grooveSeed, {
+    playlistLength,
+    algorithm: "dijkstra",
+    metric: "euclidean",
+  });
+
+  // 3. Midnight Acoustic & Chill (Dijkstra + Cosine)
+  const chillSeed = pickVibeSeed(
+    songs,
+    used,
+    (s) => s.acousticness >= 0.65 && s.energy <= 0.48 && s.valence <= 0.55,
+    seedOffset + 5
+  );
+  const chillGraph = generateSmartPlaylistGraph(songs, chillSeed, {
+    playlistLength,
+    algorithm: "dijkstra",
+    metric: "cosine",
+  });
+
+  // 4. Late Night Electronic / Dark Vibe (BFS Wave + Euclidean)
+  const lateNightSeed = pickVibeSeed(
+    songs,
+    used,
+    (s) => s.energy >= 0.55 && s.energy <= 0.8 && s.valence <= 0.42 && s.danceability >= 0.58,
+    seedOffset + 7
+  );
+  const lateNightGraph = generateSmartPlaylistGraph(songs, lateNightSeed, {
+    playlistLength,
+    algorithm: "bfs",
+    metric: "euclidean",
+  });
+
+  return [
+    {
+      id: "mix-energy",
+      badge: "DAILY MIX 01",
+      title: "High Energy Pulse",
+      subtitle: `Berawal dari "${energySeed.name}" (${energySeed.artist}) • Transisi beat energik otomatis via Graph Dijkstra.`,
+      theme: "strawberry",
+      graph: energyGraph,
+    },
+    {
+      id: "mix-groove",
+      badge: "DAILY MIX 02",
+      title: "Feel-Good Dance Mix",
+      subtitle: `Berawal dari "${grooveSeed.name}" (${grooveSeed.artist}) • Mood ceria & danceability seirama.`,
+      theme: "eggplant",
+      graph: grooveGraph,
+    },
+    {
+      id: "mix-chill",
+      badge: "DAILY MIX 03",
+      title: "Midnight Acoustic Chill",
+      subtitle: `Berawal dari "${chillSeed.name}" (${chillSeed.artist}) • Nuansa akustik lembut via Cosine Graph.`,
+      theme: "whale",
+      graph: chillGraph,
+    },
+    {
+      id: "mix-moody",
+      badge: "DISCOVER RADIO",
+      title: "After Hours Mood",
+      subtitle: `Berawal dari "${lateNightSeed.name}" (${lateNightSeed.artist}) • Eksplorasi kemiripan audio via Graph BFS.`,
+      theme: "siesta",
+      graph: lateNightGraph,
+    },
+  ];
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
@@ -180,18 +302,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       binaryIndex = new MusicBinarySearchIndex(allSongs);
       const indexBuildMs = Number((performance.now() - t0).toFixed(1));
 
-      // Initial default sort by danceability descending using our manual Merge Sort
+      // Initial default sort by danceability descending using manual Merge Sort
       const initialSort = mergeSortSongs(allSongs, "danceability", "desc");
       activeSortedSongs = initialSort.songs;
 
-      // Generate an initial Smart Graph Playlist seeded from the #1 song in Music.csv (playable preview)
-      const seedSong = allSongs[0];
-      const defaultGraph = generateSmartPlaylistGraph(allSongs, seedSong, {
-        playlistLength: 10,
-        algorithm: "dijkstra",
-        metric: "euclidean",
-      });
-
+      // Auto-generate 4 Spotify-style playlists using our Weighted Graph Engine
+      const recommendedPlaylists = buildCuratedGraphPlaylists(allSongs, 10, 0);
       const pageData = slicePage(activeSortedSongs, 1, msg.pageSize, false);
 
       const out: WorkerResponse = {
@@ -203,7 +319,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         sortMetrics: initialSort.metrics,
         trieNodeCount: trieIndex.nodeCount,
         indexBuildMs,
-        defaultGraph,
+        recommendedPlaylists,
       };
       self.postMessage(out);
       return;
@@ -272,37 +388,54 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return;
     }
 
-    if (msg.type === "BUILD_GRAPH") {
-      const seedSong = allSongs[msg.seedIdx] ?? allSongs[0];
-      const result = generateSmartPlaylistGraph(allSongs, seedSong, {
+    if (msg.type === "BUILD_CUSTOM_PLAYLIST") {
+      let seedSong: Song | undefined;
+      if (msg.seedIdx !== undefined && allSongs[msg.seedIdx]) {
+        seedSong = allSongs[msg.seedIdx];
+      } else if (msg.seedSpotifyId) {
+        for (let i = 0; i < allSongs.length; i++) {
+          if (allSongs[i].spotify_id === msg.seedSpotifyId) {
+            seedSong = allSongs[i];
+            break;
+          }
+        }
+      }
+      const finalSeed = seedSong ?? allSongs[0];
+      const graph = generateSmartPlaylistGraph(allSongs, finalSeed, {
         playlistLength: msg.playlistLength,
         algorithm: msg.algorithm,
         metric: msg.metric,
       });
+
+      const playlist: RecommendedPlaylist = {
+        id: msg.playlistId,
+        badge: msg.badge,
+        title: msg.title,
+        subtitle: `Disusun otomatis dari "${finalSeed.name}" (${finalSeed.artist}) • ${graph.smoothnessScore}% kemiripan fitur audio.`,
+        theme: "strawberry",
+        graph,
+      };
+
       const out: WorkerResponse = {
         id: msg.id,
-        type: "GRAPH_RESULT",
-        result,
+        type: "PLAYLIST_UPDATED",
+        playlist,
       };
       self.postMessage(out);
       return;
     }
 
-    if (msg.type === "RUN_BENCHMARK") {
-      if (!trieIndex || !binaryIndex) {
-        throw new Error("Benchmark indices are not ready yet.");
-      }
-      const seedSong = allSongs[msg.seedIdx] ?? allSongs[0];
-      const report = runFullAlgorithmBenchmark(allSongs, trieIndex, binaryIndex, {
-        searchQuery: msg.searchQuery,
-        sortFeature: msg.sortFeature,
-        seedSong,
-        playlistLength: msg.playlistLength,
-      });
+    if (msg.type === "SHUFFLE_RECOMMENDATIONS") {
+      const offset = Math.floor(Math.random() * 25) + 1;
+      const recommendedPlaylists = buildCuratedGraphPlaylists(
+        allSongs,
+        msg.playlistLength,
+        offset
+      );
       const out: WorkerResponse = {
         id: msg.id,
-        type: "BENCHMARK_RESULT",
-        report,
+        type: "RECOMMENDATIONS_SHUFFLED",
+        recommendedPlaylists,
       };
       self.postMessage(out);
       return;

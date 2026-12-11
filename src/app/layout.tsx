@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Melodify — Spotify Music Explorer & Smart Graph Playlist Engine",
+  title: "Melodify — Spotify Music Explorer & Smart Playlist Engine",
   description:
-    "Explore 65,000+ Spotify tracks with custom from-scratch Trie/Binary Search, Merge/Quick Sort, and Weighted Graph (Dijkstra & BFS) Smart Playlist Generation.",
+    "Explore 65,000+ Spotify tracks with instant Trie/Binary Search, Merge/Quick Sort, Favorites, Spotify integration, and automatic Graph-powered playlists.",
   keywords: [
     "Spotify",
     "Music Explorer",
+    "Smart Playlist",
     "Trie Search",
     "Merge Sort",
     "Quick Sort",
-    "Graph Playlist Generator",
-    "Dijkstra",
+    "Graph Recommendation",
     "Next.js",
   ],
 };
@@ -36,7 +36,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#142030] text-[#E9D8C8] font-sans antialiased selection:bg-[#CDF27E] selection:text-[#142030] overflow-x-hidden">
+      <body className="min-h-screen bg-[#142030] text-[#E9D8C8] font-sans antialiased selection:bg-[#FF5C8D] selection:text-[#142030] overflow-x-hidden">
         {children}
       </body>
     </html>

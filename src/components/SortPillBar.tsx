@@ -49,24 +49,24 @@ export function SortPillBar({
 }: SortPillBarProps) {
   return (
     <section className="space-y-4">
-      {/* Header Row matching NCS "Discover music" + right action/telemetry */}
+      {/* Header Row matching NCS "Discover music" + MP088 controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#E9D8C8]">
               Discover music
             </h1>
-            <span className="rounded-full border border-[#6F4BF2]/40 bg-[#241C40] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#A38DF2]">
+            <span className="rounded-full border border-[#FF5C8D]/40 bg-[#732553]/60 px-3 py-0.5 font-mono text-[11px] font-semibold text-[#E9D8C8]">
               {totalItems.toLocaleString()} tracks
             </span>
           </div>
           <p className="mt-1 text-xs sm:text-sm text-[#85A3B2]">
             {AUDIO_FEATURE_META[activeFeature].description}
             {meta && (
-              <span className="hidden md:inline text-[#85A3B2]/75">
+              <span className="hidden md:inline text-[#85A3B2]/80">
                 {" "}
-                — Preprocessed from {meta.sourceRows.toLocaleString()} raw{" "}
-                <code className="text-[#E9D8C8]">Music.csv</code> tracks.
+                — Diolah dari {meta.sourceRows.toLocaleString()} lagu{" "}
+                <code className="text-[#E9D8C8]">Music.csv</code>.
               </span>
             )}
           </p>
@@ -74,14 +74,14 @@ export function SortPillBar({
 
         {/* Algorithm Selector (Merge Sort vs Quick Sort) + MP3 Preview Filter */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-full border border-white/10 bg-[#241C40] p-1">
+          <div className="inline-flex items-center rounded-full border border-[#85A3B2]/25 bg-[#1E3442] p-1">
             <button
               type="button"
               onClick={() => onChangeAlgorithm("merge")}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+              className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
                 algorithm === "merge"
-                  ? "bg-[#6F4BF2] text-white shadow-purple-glow"
-                  : "text-[#85A3B2] hover:text-white"
+                  ? "bg-[#732553] text-[#E9D8C8] shadow-eggplant-glow"
+                  : "text-[#85A3B2] hover:text-[#E9D8C8]"
               }`}
             >
               Merge Sort
@@ -89,10 +89,10 @@ export function SortPillBar({
             <button
               type="button"
               onClick={() => onChangeAlgorithm("quick")}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+              className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
                 algorithm === "quick"
-                  ? "bg-gradient-to-r from-[#FF5C8D] to-[#732553] text-white shadow-pink-glow"
-                  : "text-[#85A3B2] hover:text-white"
+                  ? "bg-[#FF5C8D] text-[#142030] shadow-strawberry-glow"
+                  : "text-[#85A3B2] hover:text-[#E9D8C8]"
               }`}
             >
               Quick Sort
@@ -102,10 +102,10 @@ export function SortPillBar({
           <button
             type="button"
             onClick={onToggleOnlyPreview}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
               onlyWithPreview
-                ? "border-[#CDF27E]/60 bg-[#CDF27E]/15 text-[#CDF27E]"
-                : "border-white/10 bg-[#241C40] text-[#85A3B2] hover:border-white/25 hover:text-[#E9D8C8]"
+                ? "border-[#E9D8C8] bg-[#E9D8C8] text-[#142030]"
+                : "border-[#85A3B2]/25 bg-[#1E3442] text-[#85A3B2] hover:border-[#FF5C8D]/50 hover:text-[#E9D8C8]"
             }`}
           >
             <Headphones className="h-3.5 w-3.5" />
@@ -114,8 +114,8 @@ export function SortPillBar({
         </div>
       </div>
 
-      {/* NCS-Style Rounded Pill Container for Audio Feature Sorting */}
-      <div className="rounded-3xl border border-white/10 bg-[#241C40]/72 p-3 sm:p-4 shadow-card backdrop-blur-md">
+      {/* MP088 Rounded Pill Container for Audio Feature Sorting */}
+      <div className="rounded-3xl border border-[#85A3B2]/22 bg-[#1E3442]/80 p-3 sm:p-4 shadow-card backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Audio Feature Sort Pills */}
           <div className="flex flex-wrap items-center gap-2">
@@ -129,8 +129,8 @@ export function SortPillBar({
                   onClick={() => onChangeFeature(featureKey)}
                   className={`rounded-full px-4 py-2 text-xs sm:text-sm transition-all duration-150 ${
                     isActive
-                      ? "bg-[#CDF27E] text-[#142030] font-bold shadow-lime-glow scale-[1.02]"
-                      : "bg-[#142030]/75 text-[#E9D8C8] font-medium border border-white/5 hover:bg-[#6F4BF2]/30 hover:border-[#6F4BF2]/40 hover:text-white"
+                      ? "bg-[#FF5C8D] text-[#142030] font-extrabold shadow-strawberry-glow scale-[1.02]"
+                      : "bg-[#142030]/85 text-[#E9D8C8] font-medium border border-[#85A3B2]/18 hover:bg-[#732553] hover:border-[#FF5C8D]/50 hover:text-white"
                   }`}
                 >
                   {info.label}
@@ -143,50 +143,50 @@ export function SortPillBar({
           <button
             type="button"
             onClick={onToggleDirection}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#6F4BF2]/45 bg-[#142030] px-3.5 py-2 text-xs font-semibold text-[#E9D8C8] transition-all hover:border-[#CDF27E] hover:text-[#CDF27E]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FF5C8D]/45 bg-[#142030] px-3.5 py-2 text-xs font-bold text-[#E9D8C8] transition-all hover:bg-[#732553] hover:border-[#FF5C8D]"
             title="Toggle Ascending / Descending Sort Order"
           >
             {direction === "desc" ? (
               <>
-                <ArrowDownWideNarrow className="h-4 w-4 text-[#CDF27E]" />
-                <span>High → Low (Desc)</span>
+                <ArrowDownWideNarrow className="h-4 w-4 text-[#FF5C8D]" />
+                <span>High → Low</span>
               </>
             ) : (
               <>
-                <ArrowUpNarrowWide className="h-4 w-4 text-[#FF5C8D]" />
-                <span>Low → High (Asc)</span>
+                <ArrowUpNarrowWide className="h-4 w-4 text-[#E9D8C8]" />
+                <span>Low → High</span>
               </>
             )}
           </button>
         </div>
 
         {/* Live Sorting Execution Metrics Strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-2.5 text-[11px] sm:text-xs">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#85A3B2]/15 pt-2.5 text-[11px] sm:text-xs">
           <div className="flex flex-wrap items-center gap-2 font-mono">
             {isSorting ? (
-              <span className="inline-flex items-center gap-1.5 text-[#CDF27E]">
+              <span className="inline-flex items-center gap-1.5 text-[#FF5C8D]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Running manual {algorithm === "merge" ? "Merge Sort" : "3-Way Quick Sort"}...
+                Mengurutkan via{" "}
+                {algorithm === "merge" ? "Merge Sort" : "3-Way Quick Sort"}...
               </span>
             ) : metrics ? (
               <>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#142030] border border-white/10 px-2.5 py-0.5 text-[#CDF27E]">
-                  <Cpu className="h-3 w-3" />
-                  {metrics.algorithm === "merge" ? "Merge Sort" : "3-Way Quick Sort"}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#142030] border border-[#85A3B2]/20 px-2.5 py-0.5 text-[#E9D8C8]">
+                  <Cpu className="h-3 w-3 text-[#FF5C8D]" />
+                  {metrics.algorithm === "merge"
+                    ? "Merge Sort"
+                    : "3-Way Quick Sort"}
                 </span>
-                <span className="rounded-full bg-[#6F4BF2]/20 px-2.5 py-0.5 text-[#A38DF2]">
-                  Time: <strong className="text-white">{metrics.executionTimeMs.toFixed(2)} ms</strong>
-                </span>
-                <span className="rounded-full bg-[#FF5C8D]/18 px-2.5 py-0.5 text-[#FF5C8D]">
-                  Comparisons:{" "}
+                <span className="rounded-full bg-[#732553]/65 px-2.5 py-0.5 text-[#E9D8C8]">
+                  Time:{" "}
                   <strong className="text-white">
-                    {metrics.comparisons.toLocaleString()}
+                    {metrics.executionTimeMs.toFixed(2)} ms
                   </strong>
                 </span>
-                <span className="hidden md:inline-flex rounded-full bg-white/5 px-2.5 py-0.5 text-[#85A3B2]">
-                  {metrics.algorithm === "merge" ? "Merges" : "Swaps"}:{" "}
-                  <strong className="ml-1 text-[#E9D8C8]">
-                    {metrics.swapsOrMerges.toLocaleString()}
+                <span className="rounded-full bg-[#FF5C8D]/20 border border-[#FF5C8D]/30 px-2.5 py-0.5 text-[#E9D8C8]">
+                  Comparisons:{" "}
+                  <strong className="text-[#FF5C8D]">
+                    {metrics.comparisons.toLocaleString()}
                   </strong>
                 </span>
               </>

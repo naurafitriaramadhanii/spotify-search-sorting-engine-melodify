@@ -142,6 +142,17 @@ export interface GraphPlaylistResult {
   smoothnessScore: number;
 }
 
+export type PlaylistThemeKey = "strawberry" | "eggplant" | "whale" | "siesta";
+
+export interface RecommendedPlaylist {
+  id: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  theme: PlaylistThemeKey;
+  graph: GraphPlaylistResult;
+}
+
 export interface BenchmarkReport {
   datasetSize: number;
   searchQuery: string;
@@ -194,7 +205,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#CDF27E",
+    accentColor: "#FF5C8D",
     formatValue: (v) => v.toFixed(2),
   },
   energy: {
@@ -214,7 +225,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#A38DF2",
+    accentColor: "#E9D8C8",
     formatValue: (v) => v.toFixed(2),
   },
   loudness: {
@@ -224,7 +235,7 @@ export const AUDIO_FEATURE_META: Record<
     min: -60,
     max: 0,
     unit: " dB",
-    accentColor: "#6F4BF2",
+    accentColor: "#732553",
     formatValue: (v) => `${v.toFixed(1)} dB`,
   },
   acousticness: {
@@ -254,7 +265,7 @@ export const AUDIO_FEATURE_META: Record<
     min: 0,
     max: 1,
     unit: "",
-    accentColor: "#A38DF2",
+    accentColor: "#85A3B2",
     formatValue: (v) => v.toFixed(2),
   },
   liveness: {

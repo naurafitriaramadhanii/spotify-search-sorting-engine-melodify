@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AudioFeatureKey,
-  BenchmarkReport,
   DatasetMeta,
   GraphAlgorithmType,
-  GraphPlaylistResult,
+  RecommendedPlaylist,
   SearchAlgorithmType,
   SearchResult,
   SimilarityMetricType,
@@ -15,7 +14,10 @@ import type {
   SortDirection,
   SortMetrics,
 } from "@/types/music";
-import type { WorkerRequest, WorkerResponse } from "@/workers/musicEngine.worker";
+import type {
+  WorkerRequest,
+  WorkerResponse,
+} from "@/workers/musicEngine.worker";
 
 type WorkerPayload = WorkerRequest extends infer U
   ? U extends WorkerRequest
@@ -29,8 +31,7 @@ export interface MusicEngineState {
   isReady: boolean;
   isSorting: boolean;
   isSearching: boolean;
-  isBuildingGraph: boolean;
-  isBenchmarking: boolean;
+  isUpdatingPlaylists: boolean;
   error: string | null;
   meta: DatasetMeta | null;
   trieNodeCount: number;
@@ -51,26 +52,21 @@ export interface MusicEngineState {
   searchAlgorithm: SearchAlgorithmType;
   searchResult: SearchResult | null;
 
-  // Graph Playlist state
-  graphResult: GraphPlaylistResult | null;
-  graphAlgorithm: GraphAlgorithmType;
-  similarityMetric: SimilarityMetricType;
-  playlistLength: number;
-
-  // Benchmark state
-  benchmarkReport: BenchmarkReport | null;
+  // Spotify-style Auto Graph Playlists
+  recommendedPlaylists: RecommendedPlaylist[];
+  activePlaylistId: string;
 }
 
 export function useMusicEngine() {
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef(0);
+  const latestSearchReqId = useRef(0);
 
   const [state, setState] = useState<MusicEngineState>({
     isReady: false,
     isSorting: false,
     isSearching: false,
-    isBuildingGraph: false,
-    isBenchmarking: false,
+    isUpdatingPlaylists: false,
     error: null,
     meta: null,
     trieNodeCount: 0,
@@ -86,22 +82,15 @@ export function useMusicEngine() {
     searchQuery: "",
     searchAlgorithm: "trie",
     searchResult: null,
-    graphResult: null,
-    graphAlgorithm: "dijkstra",
-    similarityMetric: "euclidean",
-    playlistLength: 10,
-    benchmarkReport: null,
+    recommendedPlaylists: [],
+    activePlaylistId: "mix-energy",
   });
 
-  // Track latest params in a ref for clean async dispatch without stale closures
   const paramsRef = useRef({
     sortFeature: state.sortFeature,
     sortDirection: state.sortDirection,
     sortAlgorithm: state.sortAlgorithm,
     onlyWithPreview: state.onlyWithPreview,
-    graphAlgorithm: state.graphAlgorithm,
-    similarityMetric: state.similarityMetric,
-    playlistLength: state.playlistLength,
   });
 
   useEffect(() => {
@@ -110,21 +99,13 @@ export function useMusicEngine() {
       sortDirection: state.sortDirection,
       sortAlgorithm: state.sortAlgorithm,
       onlyWithPreview: state.onlyWithPreview,
-      graphAlgorithm: state.graphAlgorithm,
-      similarityMetric: state.similarityMetric,
-      playlistLength: state.playlistLength,
     };
   }, [
     state.sortFeature,
     state.sortDirection,
     state.sortAlgorithm,
     state.onlyWithPreview,
-    state.graphAlgorithm,
-    state.similarityMetric,
-    state.playlistLength,
   ]);
-
-  const latestSearchReqId = useRef(0);
 
   const postToWorker = useCallback((req: WorkerPayload): number => {
     const worker = workerRef.current;
@@ -157,7 +138,8 @@ export function useMusicEngine() {
           sortMetrics: msg.sortMetrics,
           trieNodeCount: msg.trieNodeCount,
           indexBuildMs: msg.indexBuildMs,
-          graphResult: msg.defaultGraph,
+          recommendedPlaylists: msg.recommendedPlaylists,
+          activePlaylistId: msg.recommendedPlaylists[0]?.id ?? "mix-energy",
         }));
         return;
       }
@@ -183,7 +165,6 @@ export function useMusicEngine() {
       }
 
       if (msg.type === "SEARCH_RESULT") {
-        // Drop stale out-of-order search responses
         if (msg.id < latestSearchReqId.current) return;
         setState((prev) => ({
           ...prev,
@@ -193,20 +174,33 @@ export function useMusicEngine() {
         return;
       }
 
-      if (msg.type === "GRAPH_RESULT") {
-        setState((prev) => ({
-          ...prev,
-          isBuildingGraph: false,
-          graphResult: msg.result,
-        }));
+      if (msg.type === "PLAYLIST_UPDATED") {
+        setState((prev) => {
+          const exists = prev.recommendedPlaylists.some(
+            (p) => p.id === msg.playlist.id
+          );
+          const nextList = exists
+            ? prev.recommendedPlaylists.map((p) =>
+                p.id === msg.playlist.id ? msg.playlist : p
+              )
+            : [msg.playlist, ...prev.recommendedPlaylists.slice(0, 3)];
+          return {
+            ...prev,
+            isUpdatingPlaylists: false,
+            recommendedPlaylists: nextList,
+            activePlaylistId: msg.playlist.id,
+          };
+        });
         return;
       }
 
-      if (msg.type === "BENCHMARK_RESULT") {
+      if (msg.type === "RECOMMENDATIONS_SHUFFLED") {
         setState((prev) => ({
           ...prev,
-          isBenchmarking: false,
-          benchmarkReport: msg.report,
+          isUpdatingPlaylists: false,
+          recommendedPlaylists: msg.recommendedPlaylists,
+          activePlaylistId:
+            msg.recommendedPlaylists[0]?.id ?? prev.activePlaylistId,
         }));
         return;
       }
@@ -216,8 +210,7 @@ export function useMusicEngine() {
           ...prev,
           isSorting: false,
           isSearching: false,
-          isBuildingGraph: false,
-          isBenchmarking: false,
+          isUpdatingPlaylists: false,
           error: msg.message,
         }));
       }
@@ -322,63 +315,62 @@ export function useMusicEngine() {
     [postToWorker, state.searchAlgorithm]
   );
 
-  const buildGraphPlaylist = useCallback(
+  const selectPlaylist = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, activePlaylistId: id }));
+  }, []);
+
+  const buildPersonalizedPlaylist = useCallback(
     (
       seedSong: Song,
       opts?: {
+        playlistId?: string;
+        title?: string;
+        badge?: string;
         playlistLength?: number;
         algorithm?: GraphAlgorithmType;
         metric?: SimilarityMetricType;
       }
     ) => {
-      const nextLength = opts?.playlistLength ?? paramsRef.current.playlistLength;
-      const nextAlgo = opts?.algorithm ?? paramsRef.current.graphAlgorithm;
-      const nextMetric = opts?.metric ?? paramsRef.current.similarityMetric;
-
-      setState((prev) => ({
-        ...prev,
-        isBuildingGraph: true,
-        playlistLength: nextLength,
-        graphAlgorithm: nextAlgo,
-        similarityMetric: nextMetric,
-      }));
-
+      setState((prev) => ({ ...prev, isUpdatingPlaylists: true }));
       postToWorker({
-        type: "BUILD_GRAPH",
+        type: "BUILD_CUSTOM_PLAYLIST",
         seedIdx: seedSong.idx,
-        playlistLength: nextLength,
-        algorithm: nextAlgo,
-        metric: nextMetric,
+        seedSpotifyId: seedSong.spotify_id,
+        playlistId: opts?.playlistId ?? "mix-favorites-radio",
+        title: opts?.title ?? `${seedSong.name} Radio`,
+        badge: opts?.badge ?? "FOR YOU RADIO",
+        playlistLength: opts?.playlistLength ?? 10,
+        algorithm: opts?.algorithm ?? "dijkstra",
+        metric: opts?.metric ?? "euclidean",
       });
     },
     [postToWorker]
   );
 
-  const runBenchmark = useCallback(
-    (opts: {
-      searchQuery: string;
-      sortFeature: AudioFeatureKey;
-      seedSong?: Song;
-      playlistLength?: number;
-    }) => {
-      setState((prev) => ({ ...prev, isBenchmarking: true }));
+  const shuffleRecommendedPlaylists = useCallback(
+    (playlistLength = 10) => {
+      setState((prev) => ({ ...prev, isUpdatingPlaylists: true }));
       postToWorker({
-        type: "RUN_BENCHMARK",
-        searchQuery: opts.searchQuery,
-        sortFeature: opts.sortFeature,
-        seedIdx: opts.seedSong?.idx ?? 0,
-        playlistLength: opts.playlistLength ?? 10,
+        type: "SHUFFLE_RECOMMENDATIONS",
+        playlistLength,
       });
     },
     [postToWorker]
   );
+
+  const activePlaylist =
+    state.recommendedPlaylists.find((p) => p.id === state.activePlaylistId) ??
+    state.recommendedPlaylists[0] ??
+    null;
 
   return {
     ...state,
+    activePlaylist,
     applySort,
     goToPage,
     runSearch,
-    buildGraphPlaylist,
-    runBenchmark,
+    selectPlaylist,
+    buildPersonalizedPlaylist,
+    shuffleRecommendedPlaylists,
   };
 }
