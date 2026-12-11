@@ -116,7 +116,7 @@ export function HeroSection({
               {/* Foreground Borderless Pop-Up Spotlight Card */}
               <div
                 onClick={() => onOpenSongDetail(heroTrack)}
-                className="group relative cursor-pointer overflow-hidden rounded-[26px] bg-[#430102] p-4 shadow-popup-hover transition-transform duration-300 hover:-translate-y-2"
+                className="group relative cursor-pointer overflow-hidden rounded-[26px] bg-[#430102] p-4 shadow-popup-hover ring-1 ring-[#EBE0C2]/45 transition-all duration-300 hover:-translate-y-2 hover:scale-[1.02]"
               >
                 <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#000000]">
                   {heroTrack.img && (

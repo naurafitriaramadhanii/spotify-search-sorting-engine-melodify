@@ -30,9 +30,14 @@ const config: Config = {
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
-        popup: "0 12px 32px rgba(0, 0, 0, 0.78)",
-        "popup-hover": "0 22px 46px rgba(0, 0, 0, 0.92)",
-        panel: "0 16px 40px rgba(0, 0, 0, 0.72)",
+        popup:
+          "0 8px 26px rgba(0, 0, 0, 0.78), 0 0 18px rgba(235, 224, 194, 0.08)",
+        "popup-hover":
+          "0 0 26px rgba(235, 224, 194, 0.42), 0 0 56px rgba(235, 224, 194, 0.18), 0 18px 38px rgba(67, 1, 2, 0.85)",
+        "play-glow":
+          "0 0 20px rgba(235, 224, 194, 0.75)",
+        panel:
+          "0 16px 40px rgba(0, 0, 0, 0.75), 0 0 24px rgba(235, 224, 194, 0.06)",
       },
     },
   },

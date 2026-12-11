@@ -155,8 +155,8 @@ export function RecommendedPlaylistsSection({
               onClick={() => onSelectPlaylist(item.id)}
               className={`group relative cursor-pointer rounded-[24px] p-4 transition-all duration-300 ${
                 isSelected
-                  ? "bg-[#430102] -translate-y-1 shadow-popup-hover"
-                  : "bg-[#220C12] shadow-popup hover:-translate-y-2 hover:bg-[#430102] hover:shadow-popup-hover"
+                  ? "bg-[#430102] -translate-y-2 scale-[1.01] shadow-popup-hover ring-1 ring-[#EBE0C2]/55"
+                  : "bg-[#220C12] shadow-popup hover:-translate-y-2.5 hover:scale-[1.01] hover:bg-[#430102] hover:shadow-popup-hover hover:ring-1 hover:ring-[#EBE0C2]/50"
               }`}
             >
               {/* 2x2 Spotify-style Mosaic Artwork */}

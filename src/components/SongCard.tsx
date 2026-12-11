@@ -43,8 +43,8 @@ export function SongCard({
       onClick={() => onOpenDetail(song)}
       className={`group flex cursor-pointer flex-col rounded-[24px] p-3.5 transition-all duration-300 ease-out ${
         isCurrentTrack
-          ? "bg-[#430102] -translate-y-1 shadow-popup-hover"
-          : "bg-[#220C12] shadow-popup hover:-translate-y-2 hover:bg-[#430102] hover:shadow-popup-hover"
+          ? "bg-[#430102] -translate-y-2 scale-[1.02] shadow-popup-hover ring-1 ring-[#EBE0C2]/55"
+          : "bg-[#220C12] shadow-popup hover:-translate-y-2.5 hover:scale-[1.02] hover:bg-[#430102] hover:shadow-popup-hover hover:ring-1 hover:ring-[#EBE0C2]/50"
       }`}
     >
       {/* Clean Borderless Square Album Artwork */}
@@ -55,7 +55,7 @@ export function SongCard({
             alt={`${song.name} by ${song.artist}`}
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-[#000000]">
@@ -77,7 +77,7 @@ export function SongCard({
       <div className="mt-3.5 px-0.5">
         <h3
           title={song.name}
-          className="truncate text-[15px] font-bold leading-snug text-[#EBE0C2]"
+          className="truncate text-[15px] font-bold leading-snug text-[#EBE0C2] transition-colors group-hover:text-white"
         >
           {song.name}
         </h3>
@@ -132,7 +132,7 @@ export function SongCard({
               ? `Pause ${song.name}`
               : `Play ${song.name}`
           }
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-transform duration-200 hover:scale-110 active:scale-95"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EBE0C2] text-[#000000] shadow-md transition-all duration-200 group-hover:shadow-play-glow hover:scale-110 active:scale-95"
         >
           {isCurrentTrack && isPlaying ? (
             <Pause className="h-4 w-4 fill-[#000000]" />
