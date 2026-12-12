@@ -3,8 +3,8 @@
  * ----------------------------------------------------------------------------
  * Verifies correctness & performance across ALL 65,795 tracks of Music_enriched_genre (3).csv:
  *   - Merge Sort & Quick Sort (Popularity, Release Year numeric, Audio Features, null-safe)
- *   - Trie & Binary Search vs Linear Search (including Genre search)
- *   - Weighted Graph (Dijkstra & BFS) with nullable-safe audio features
+ *   - Binary Search Prefix Index across Name, Artist, Genre, and Subgenre (deduplicated)
+ *   - Weighted Similarity Graph + Greedy Nearest Neighbor Smart Playlist
  *   - Genre Insights (19 top-level genres for Pie Chart Dashboard)
  *   - Popularity Insights (distribution buckets, overview metrics, top songs)
  *   - Album Collection grouping by (album + artist) with dominant genre
@@ -20,10 +20,8 @@ import {
   computeGenreInsights,
   computePopularityInsights,
   generateSmartPlaylistGraph,
-  linearSearchSongs,
   mergeSortSongs,
   MusicBinarySearchIndex,
-  MusicTrie,
   quickSortSongs,
   sortAlbums,
 } from "../src/algorithms";
@@ -163,31 +161,58 @@ function main() {
       `Top album: "${topAlbums[0].album}" by ${topAlbums[0].artist} (${topAlbums[0].trackCount} tracks, ${topAlbums[0].genre})`
   );
 
-  // 7. Search (Trie vs Binary vs Linear on all 65,795 tracks, including Genre query)
-  const trie = new MusicTrie(songs);
+  // 7. Binary Search Prefix Index across Name, Artist, Genre, and Subgenre
   const binary = new MusicBinarySearchIndex(songs);
-  const query = "blinding";
-  const trieRes = trie.search(query, 20);
-  const binRes = binary.search(query, 20);
-  const linRes = linearSearchSongs(songs, query, 20);
-  assert.ok(trieRes.matches.length > 0 && binRes.matches.length > 0 && linRes.matches.length > 0);
-  const genreSearchRes = trie.search("jazz", 20);
-  assert.ok(genreSearchRes.matches.length > 0, "Trie search should also match genre names");
-  console.log(
-    `[PASS] Search ("${query}" & genre "jazz") across 65,795 tracks: Trie=${trieRes.executionTimeMs.toFixed(3)}ms | ` +
-      `Binary=${binRes.executionTimeMs.toFixed(3)}ms | Linear=${linRes.executionTimeMs.toFixed(2)}ms`
+
+  const nameRes = binary.search("blinding", 20);
+  assert.equal(nameRes.algorithm, "binary");
+  assert.ok(nameRes.matches.length > 0, "Binary Search must match song title prefix");
+
+  const artistRes = binary.search("the weeknd", 20);
+  assert.ok(artistRes.matches.length > 0, "Binary Search must match artist prefix");
+
+  const genreRes = binary.search("jazz", 20);
+  assert.ok(genreRes.matches.length > 0, "Binary Search must match genre prefix");
+
+  const subGenreRes = binary.search("k-pop", 20);
+  assert.ok(subGenreRes.matches.length > 0, "Binary Search must match subgenre prefix");
+
+  // Verify deduplication across all 4 fields
+  const uniqueIds = new Set(genreRes.matches.map((s) => s.idx));
+  assert.equal(
+    uniqueIds.size,
+    genreRes.matches.length,
+    "Binary Search results must not contain duplicate songs across fields"
   );
 
-  // 8. Graph Playlist Generation on all 65,795 tracks (null-safe)
-  const dijkstraGraph = generateSmartPlaylistGraph(songs, songs[0], {
+  // Verify empty and non-matching queries
+  assert.equal(binary.search("   ", 20).totalMatches, 0);
+  assert.equal(binary.search("zzzznotfoundprefix", 20).totalMatches, 0);
+
+  console.log(
+    `[PASS] Binary Search (Name/Artist/Genre/Subgenre) across 65,795 tracks: ` +
+      `title=${nameRes.totalMatches} (${nameRes.executionTimeMs.toFixed(3)}ms), ` +
+      `artist=${artistRes.totalMatches}, genre=${genreRes.totalMatches}, subgenre=${subGenreRes.totalMatches}`
+  );
+
+  // 8. Graph Playlist Generation (Weighted Adjacency List + Greedy Nearest Neighbor)
+  const greedyGraph = generateSmartPlaylistGraph(songs, songs[0], {
     playlistLength: 10,
-    algorithm: "dijkstra",
     metric: "euclidean",
   });
-  assert.equal(dijkstraGraph.playlist.length, 10);
+  assert.equal(greedyGraph.algorithm, "greedy-nearest-neighbor");
+  assert.equal(greedyGraph.playlist.length, 10);
+  assert.equal(greedyGraph.playlist[0].idx, songs[0].idx, "Seed song must be first in playlist");
+  assert.equal(greedyGraph.nodes.length, 10);
+  assert.equal(greedyGraph.edges.length, 9);
+  assert.equal(
+    new Set(greedyGraph.playlist.map((s) => s.idx)).size,
+    10,
+    "Smart Playlist must contain 10 distinct tracks"
+  );
   console.log(
-    `[PASS] Graph Dijkstra across 65,795 tracks: ${dijkstraGraph.executionTimeMs.toFixed(2)} ms | ` +
-      `Smoothness=${dijkstraGraph.smoothnessScore}%`
+    `[PASS] Graph Greedy Nearest Neighbor across 65,795 tracks: ${greedyGraph.executionTimeMs.toFixed(2)} ms | ` +
+      `Smoothness=${greedyGraph.smoothnessScore}%`
   );
 
   console.log(

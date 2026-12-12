@@ -15,9 +15,9 @@ Aplikasi web **Music Explorer & Smart Playlist Generator** berbasis **Next.js (A
    - Tetap mempertahankan sorting manual (**Merge Sort**) berdasarkan **Popularity** (Tertinggi ↔ Terendah) dan **Release Year** (Terbaru ↔ Terlama), filter rentang/tahun rilis, serta toggle preview audio.
 
 3. **Pemanfaatan Kolom `genre` & `genre_detail` di Seluruh Aplikasi**
-   - Label genre tampil di setiap kartu lagu, halaman detail lagu (lengkap dengan sub-genre `genre_detail` dan tautan klik untuk menjelajahi genre terkait), hasil pencarian cepat (mendukung pencarian judul, artis, genre, dan sub-genre), antrean pemutar, serta pemutar audio bawah.
+   - Label genre tampil di setiap kartu lagu, halaman detail lagu (lengkap dengan sub-genre `genre_detail` dan tautan klik untuk menjelajahi genre terkait), hasil pencarian awalan (**Binary Search Prefix Index** pada judul, artis, genre, dan sub-genre), antrean pemutar, serta pemutar audio bawah.
    - **Koleksi Album** mendukung filter berdasarkan genre serta menampilkan genre dominan tiap album.
-   - **Rekomendasi Playlist Otomatis** merangkai 4 playlist tematik berbasis genre & kemiripan fitur audio menggunakan algoritma Graph.
+   - **Rekomendasi Playlist Otomatis** merangkai 4 playlist tematik berbasis genre & kemiripan fitur audio menggunakan **Weighted Similarity Graph + Greedy Nearest Neighbor**.
 
 4. **Koleksi Album, Favorit & Integrasi Langsung Spotify**
    - Pengelompokan album ketat berdasarkan pasangan `album + artist` sehingga album berjudul sama dari artis berbeda tidak tercampur.
@@ -35,9 +35,9 @@ Aplikasi web **Music Explorer & Smart Playlist Generator** berbasis **Next.js (A
 │   └── verify-algorithms.ts                  # Automated verification suite untuk seluruh algoritma
 ├── src/
 │   ├── algorithms/
-│   │   ├── search.ts                         # Manual Trie, Binary Search, Linear Baseline
+│   │   ├── search.ts                         # Manual Binary Search Prefix Index (Name, Artist, Genre, Subgenre)
 │   │   ├── sort.ts                           # Manual Merge Sort & Quick Sort
-│   │   ├── graph.ts                          # Weighted Adjacency List + Dijkstra + BFS
+│   │   ├── graph.ts                          # Weighted Adjacency List + Greedy Nearest Neighbor
 │   │   ├── analytics.ts                      # Genre Insights, Popularity Insights & Album Grouping
 │   │   └── index.ts                          # Barrel exports
 │   ├── app/                                  # Next.js App Router (layout, globals, page)
@@ -69,13 +69,10 @@ Aplikasi web **Music Explorer & Smart Playlist Generator** berbasis **Next.js (A
 
 | Kategori | File | Algoritma / Struktur Data | Time Complexity | Space Complexity |
 | :--- | :--- | :--- | :--- | :--- |
-| **Search** | `src/algorithms/search.ts` | **Trie (Prefix Tree)** | Build: $O(N \cdot L)$, Query: $O(P + K)$ | $O(M + T)$ |
-| **Search** | `src/algorithms/search.ts` | **Binary Search (Lower/Upper Bound)** | Build: $O(N \log N)$, Query: $O(\log N + K)$ | $O(N)$ |
-| **Search** | `src/algorithms/search.ts` | **Linear Search (Baseline)** | $O(N \cdot M)$ | $O(K)$ |
+| **Search** | `src/algorithms/search.ts` | **Binary Search (Prefix Index: Name, Artist, Genre, Subgenre)** | Build: $O(N \log N)$, Query: $O(\log N + K)$ | $O(N)$ |
 | **Sort** | `src/algorithms/sort.ts` | **Top-Down Merge Sort** | Best/Avg/Worst: $O(N \log N)$ | $O(N)$ |
 | **Sort** | `src/algorithms/sort.ts` | **Quick Sort** | Avg: $O(N \log N)$ | $O(\log N)$ |
-| **Graph** | `src/algorithms/graph.ts` | **Weighted Adjacency List + Dijkstra** | $O((V + E) \log V)$ | $O(V + E)$ |
-| **Graph** | `src/algorithms/graph.ts` | **BFS Level-Order Traversal** | $O(V + E)$ | $O(V)$ |
+| **Graph** | `src/algorithms/graph.ts` | **Weighted Adjacency List + Greedy Nearest Neighbor** | Build: $O(V^2 \log V)$, Traversal: $O(L \cdot \text{deg})$ | $O(V + E)$ |
 | **Analytics** | `src/algorithms/analytics.ts` | **Genre Aggregation, Popularity & Album Grouping** | $O(N + A \log A)$ | $O(A)$ |
 
 ---

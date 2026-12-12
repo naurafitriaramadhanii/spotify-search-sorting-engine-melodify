@@ -5,13 +5,8 @@ import {
   computePopularityInsights,
   sortAlbums,
 } from "./analytics";
-import { generateSmartPlaylistGraph } from "./graph";
-import {
-  executeSearchWithBaseline,
-  linearSearchSongs,
-  MusicBinarySearchIndex,
-  MusicTrie,
-} from "./search";
+import { generateSmartPlaylistGraph, MusicSimilarityGraph } from "./graph";
+import { MusicBinarySearchIndex } from "./search";
 import {
   mergeSortByStringKey,
   mergeSortGeneric,
@@ -20,14 +15,12 @@ import {
 } from "./sort";
 
 export {
-  MusicTrie,
   MusicBinarySearchIndex,
-  linearSearchSongs,
-  executeSearchWithBaseline,
   mergeSortSongs,
   quickSortSongs,
   mergeSortByStringKey,
   mergeSortGeneric,
+  MusicSimilarityGraph,
   generateSmartPlaylistGraph,
   computeGenreInsights,
   computePopularityInsights,
@@ -37,7 +30,6 @@ export {
 
 export function runFullAlgorithmBenchmark(
   songs: readonly Song[],
-  trie: MusicTrie,
   binaryIndex: MusicBinarySearchIndex,
   options: {
     searchQuery?: string;
@@ -52,33 +44,19 @@ export function runFullAlgorithmBenchmark(
   const playlistLength = options.playlistLength ?? 10;
 
   const ITER = 5;
-  let trieTotalMs = 0;
   let binTotalMs = 0;
-  let linTotalMs = 0;
-  let trieLast = trie.search(searchQuery, 24);
   let binLast = binaryIndex.search(searchQuery, 24);
-  let linLast = linearSearchSongs(songs, searchQuery, 24);
 
   for (let i = 0; i < ITER; i++) {
-    trieLast = trie.search(searchQuery, 24);
-    trieTotalMs += trieLast.executionTimeMs;
     binLast = binaryIndex.search(searchQuery, 24);
     binTotalMs += binLast.executionTimeMs;
-    linLast = linearSearchSongs(songs, searchQuery, 24);
-    linTotalMs += linLast.executionTimeMs;
   }
 
   const mergeRes = mergeSortSongs(songs, sortFeature, "desc");
   const quickRes = quickSortSongs(songs, sortFeature, "desc");
 
-  const dijkstraRes = generateSmartPlaylistGraph(songs, seedSong, {
+  const greedyRes = generateSmartPlaylistGraph(songs, seedSong, {
     playlistLength,
-    algorithm: "dijkstra",
-    metric: "euclidean",
-  });
-  const bfsRes = generateSmartPlaylistGraph(songs, seedSong, {
-    playlistLength,
-    algorithm: "bfs",
     metric: "euclidean",
   });
 
@@ -86,15 +64,9 @@ export function runFullAlgorithmBenchmark(
     datasetSize: songs.length,
     searchQuery,
     search: {
-      trieMs: Number((trieTotalMs / ITER).toFixed(3)),
       binaryMs: Number((binTotalMs / ITER).toFixed(3)),
-      linearMs: Number((linTotalMs / ITER).toFixed(3)),
-      trieMatches: trieLast.totalMatches,
       binaryMatches: binLast.totalMatches,
-      linearMatches: linLast.totalMatches,
-      trieNodesVisited: trieLast.nodesVisited,
       binaryComparisons: binLast.comparisons,
-      linearComparisons: linLast.comparisons,
     },
     sort: {
       feature: sortFeature,
@@ -105,12 +77,10 @@ export function runFullAlgorithmBenchmark(
     },
     graph: {
       seedName: `${seedSong.name} — ${seedSong.artist}`,
-      dijkstraMs: Number(dijkstraRes.executionTimeMs.toFixed(2)),
-      dijkstraSmoothness: dijkstraRes.smoothnessScore,
-      bfsMs: Number(bfsRes.executionTimeMs.toFixed(2)),
-      bfsSmoothness: bfsRes.smoothnessScore,
-      verticesExamined: dijkstraRes.verticesExamined,
-      edgesEvaluated: dijkstraRes.edgesEvaluated,
+      greedyMs: Number(greedyRes.executionTimeMs.toFixed(2)),
+      greedySmoothness: greedyRes.smoothnessScore,
+      verticesExamined: greedyRes.verticesExamined,
+      edgesEvaluated: greedyRes.edgesEvaluated,
     },
   };
 }

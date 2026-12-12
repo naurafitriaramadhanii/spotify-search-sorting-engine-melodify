@@ -7,10 +7,8 @@ import type {
   AlbumSummary,
   DatasetMeta,
   GenreInsights,
-  GraphAlgorithmType,
   PopularityInsights,
   RecommendedPlaylist,
-  SearchAlgorithmType,
   SearchResult,
   SimilarityMetricType,
   Song,
@@ -42,7 +40,6 @@ export interface MusicEngineState {
   isLoadingAlbumDetail: boolean;
   error: string | null;
   meta: DatasetMeta | null;
-  trieNodeCount: number;
   indexBuildMs: number;
 
   // Grid, Sorting, Genre & Release Year Filter state
@@ -59,9 +56,8 @@ export interface MusicEngineState {
   selectedGenre: string | null;
   availableYears: number[];
 
-  // Search state
+  // Search state (Binary Search Prefix Index)
   searchQuery: string;
-  searchAlgorithm: SearchAlgorithmType;
   searchResult: SearchResult | null;
 
   // Dashboard Insights (Genre Pie Chart + Popularity Charts)
@@ -98,7 +94,6 @@ export function useMusicEngine() {
     isLoadingAlbumDetail: false,
     error: null,
     meta: null,
-    trieNodeCount: 0,
     indexBuildMs: 0,
     songs: [],
     totalItems: 0,
@@ -113,7 +108,6 @@ export function useMusicEngine() {
     selectedGenre: null,
     availableYears: [],
     searchQuery: "",
-    searchAlgorithm: "trie",
     searchResult: null,
     popularityInsights: null,
     genreInsights: null,
@@ -200,7 +194,6 @@ export function useMusicEngine() {
           songs: msg.songs,
           totalItems: msg.totalItems,
           sortMetrics: msg.sortMetrics,
-          trieNodeCount: msg.trieNodeCount,
           indexBuildMs: msg.indexBuildMs,
           recommendedPlaylists: msg.recommendedPlaylists,
           activePlaylistId: msg.recommendedPlaylists[0]?.id ?? "mix-pop-rock",
@@ -416,12 +409,10 @@ export function useMusicEngine() {
   );
 
   const runSearch = useCallback(
-    (query: string, algorithm?: SearchAlgorithmType) => {
-      const algo = algorithm ?? state.searchAlgorithm;
+    (query: string) => {
       setState((prev) => ({
         ...prev,
         searchQuery: query,
-        searchAlgorithm: algo,
         isSearching: query.trim().length > 0,
         searchResult: query.trim().length === 0 ? null : prev.searchResult,
       }));
@@ -434,12 +425,11 @@ export function useMusicEngine() {
       const id = postToWorker({
         type: "SEARCH",
         query,
-        algorithm: algo,
         limit: 20,
       });
       latestSearchReqId.current = id;
     },
-    [postToWorker, state.searchAlgorithm]
+    [postToWorker]
   );
 
   const queryAlbums = useCallback(
@@ -512,7 +502,6 @@ export function useMusicEngine() {
         title?: string;
         badge?: string;
         playlistLength?: number;
-        algorithm?: GraphAlgorithmType;
         metric?: SimilarityMetricType;
       }
     ) => {
@@ -525,7 +514,6 @@ export function useMusicEngine() {
         title: opts?.title ?? `${seedSong.name} Radio`,
         badge: opts?.badge ?? "FOR YOU RADIO",
         playlistLength: opts?.playlistLength ?? 10,
-        algorithm: opts?.algorithm ?? "dijkstra",
         metric: opts?.metric ?? "euclidean",
       });
     },

@@ -134,7 +134,6 @@ export function MelodifyApp() {
         title: `${seed.name} Radio`,
         badge: "PLAYLIST SERUPA",
         playlistLength: 10,
-        algorithm: "dijkstra",
         metric: "euclidean",
       });
       setSelectedSong(null);
@@ -193,7 +192,7 @@ export function MelodifyApp() {
         searchQuery={engine.searchQuery}
         searchResult={engine.searchResult}
         isSearching={engine.isSearching}
-        onSearchChange={(q) => engine.runSearch(q, "trie")}
+        onSearchChange={engine.runSearch}
         onPlaySong={handlePlaySingleOrToggle}
         onOpenSongDetail={handleOpenSongDetail}
         isFavorite={favs.isFavorite}

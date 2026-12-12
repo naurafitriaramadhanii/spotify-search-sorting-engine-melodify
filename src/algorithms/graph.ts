@@ -1,5 +1,4 @@
 import type {
-  GraphAlgorithmType,
   GraphEdgeData,
   GraphNodeData,
   GraphPlaylistResult,
@@ -10,14 +9,19 @@ import { mergeSortGeneric } from "./sort";
 
 /**
  * ============================================================================
- * ALGORITMA GRAPH PLAYLIST GENERATOR (SIMPLE & BASIC)
+ * ALGORITMA GRAPH PLAYLIST GENERATOR — GREEDY NEAREST NEIGHBOR
  * ============================================================================
- * Representasi : Weighted Graph menggunakan Adjacency List (daftar ketetanggaan)
+ * Representasi : Weighted Similarity Graph berbasis Adjacency List
  * Vektor Lagu  : [danceability, energy, valence, acousticness, loudness_norm]
- * Jarak Edge   : Euclidean Distance atau Cosine Distance
- * Traversal    :
- *   1. Dijkstra + Greedy Nearest Neighbor — O(V^2) klasik pada subgraph lokal
- *   2. Breadth-First Search (BFS)         — O(V + E) menggunakan Queue array biasa
+ * Bobot Edge   : Euclidean Distance atau Cosine Distance (makin kecil = makin mirip)
+ * Traversal    : Greedy Nearest Neighbor — selalu memilih tetangga terdekat yang
+ *                belum dikunjungi dari lagu saat ini agar transisi playlist mulus.
+ *
+ * Kompleksitas Waktu :
+ *   - Seleksi Kandidat : O(N * P) untuk mengambil P kandidat terdekat dari N lagu
+ *   - Bangun Graph     : O(V^2 log V) untuk menghubungkan setiap vertex ke K tetangga
+ *   - Greedy Traversal : O(L * deg) pada Adjacency List (worst-case O(L * V) saat fallback)
+ * Kompleksitas Ruang   : O(V + E)
  */
 
 const SQRT_5 = Math.sqrt(5);
@@ -85,8 +89,7 @@ export function computeAudioDistance(
 }
 
 /**
- * Ambil `limit` lagu terdekat dari seedSong dalam 1 kali loop O(N * limit) sederhana
- * tanpa struktur heap yang rumit.
+ * Ambil `limit` lagu kandidat terdekat dari seedSong dalam 1 kali pemindaian O(N * limit).
  */
 function pickClosestCandidates(
   songs: readonly Song[],
@@ -117,10 +120,8 @@ function pickClosestCandidates(
         maxPos = top.length - 1;
       }
     } else if (weight < maxDistInTop) {
-      // Ganti kandidat terjauh di dalam daftar top
       top[maxPos] = { song: candidate, dist: weight };
 
-      // Cari ulang posisi kandidat terjauh yang baru
       maxDistInTop = top[0].dist;
       maxPos = 0;
       for (let j = 1; j < top.length; j++) {
@@ -143,7 +144,7 @@ function pickClosestCandidates(
 
 /**
  * ----------------------------------------------------------------------------
- * STRUKTUR DATA GRAPH (ADJACENCY LIST BERBOBOT)
+ * STRUKTUR DATA WEIGHTED SIMILARITY GRAPH (ADJACENCY LIST)
  * ----------------------------------------------------------------------------
  */
 export interface AdjacencyEdge {
@@ -219,54 +220,17 @@ export class MusicSimilarityGraph {
   }
 
   /**
-   * 1. DIJKSTRA KLASIK — O(V^2)
-   * Menghitung jarak kemiripan terpendek dari seed (vertex 0) ke semua vertex.
+   * GREEDY NEAREST NEIGHBOR TRAVERSAL
+   * --------------------------------------------------------------------------
+   * Mulai dari seed song (vertex 0), pada setiap langkah selalu pilih tetangga
+   * belum dikunjungi dengan bobot jarak terkecil (paling mirip) dari lagu aktif.
    */
-  public runDijkstra(source = 0): number[] {
-    const n = this.vertices.length;
-    const dist: number[] = new Array(n).fill(Infinity);
-    const visited: boolean[] = new Array(n).fill(false);
-
-    dist[source] = 0;
-
-    for (let step = 0; step < n; step++) {
-      // Pilih vertex belum dikunjungi dengan jarak terkecil
-      let u = -1;
-      let minDist = Infinity;
-      for (let i = 0; i < n; i++) {
-        if (!visited[i] && dist[i] < minDist) {
-          minDist = dist[i];
-          u = i;
-        }
-      }
-      if (u === -1) break;
-      visited[u] = true;
-
-      // Perbarui jarak ke semua tetangga u pada Adjacency List
-      const edges = this.adjacencyList[u];
-      for (let i = 0; i < edges.length; i++) {
-        const edge = edges[i];
-        const newDist = dist[u] + edge.weight;
-        if (!visited[edge.to] && newDist < dist[edge.to]) {
-          dist[edge.to] = newDist;
-        }
-      }
-    }
-
-    return dist;
-  }
-
-  /**
-   * Menelusuri graph memakai hasil Dijkstra + Greedy tetangga terdekat
-   * agar transisi antar lagu dalam playlist terasa paling mulus.
-   */
-  public traverseDijkstraGreedy(playlistLength: number): {
+  public traverseGreedyNearestNeighbor(playlistLength: number): {
     orderedVertexIds: number[];
     stepWeights: number[];
     stepSimilarities: number[];
     cumulativeDistances: number[];
   } {
-    const distances = this.runDijkstra(0);
     const n = this.vertices.length;
     const target = Math.min(playlistLength, n);
 
@@ -290,7 +254,7 @@ export class MusicSimilarityGraph {
       let bestWeight = 0;
       let bestSim = 0;
 
-      // Cari tetangga terdekat dari vertex saat ini
+      // Langkah Greedy: pilih tetangga terdekat dari vertex aktif pada Adjacency List
       const neighbors = this.adjacencyList[curr];
       for (let i = 0; i < neighbors.length; i++) {
         const edge = neighbors[i];
@@ -298,7 +262,7 @@ export class MusicSimilarityGraph {
 
         const artistKey = this.vertices[edge.to].artist.toLowerCase();
         const repeatPenalty = (artistCount.get(artistKey) ?? 0) * 0.06;
-        const score = edge.weight * 0.8 + distances[edge.to] * 0.2 + repeatPenalty;
+        const score = edge.weight + repeatPenalty;
 
         if (score < bestScore) {
           bestScore = score;
@@ -308,7 +272,7 @@ export class MusicSimilarityGraph {
         }
       }
 
-      // Fallback jika semua tetangga langsung sudah masuk playlist
+      // Fallback jika seluruh tetangga langsung pada Adjacency List sudah dikunjungi
       if (bestVertex === -1) {
         for (let v = 0; v < n; v++) {
           if (visited[v]) continue;
@@ -317,8 +281,12 @@ export class MusicSimilarityGraph {
             this.vectors[v],
             this.metric
           );
-          if (weight < bestScore) {
-            bestScore = weight;
+          const artistKey = this.vertices[v].artist.toLowerCase();
+          const repeatPenalty = (artistCount.get(artistKey) ?? 0) * 0.06;
+          const score = weight + repeatPenalty;
+
+          if (score < bestScore) {
+            bestScore = score;
             bestVertex = v;
             bestWeight = weight;
             bestSim = similarity;
@@ -347,80 +315,17 @@ export class MusicSimilarityGraph {
       cumulativeDistances,
     };
   }
-
-  /**
-   * 2. BREADTH-FIRST SEARCH (BFS) KLASIK — O(V + E)
-   * Menjelajah tetangga graph lapis demi lapis menggunakan Queue sederhana.
-   */
-  public traverseBFS(playlistLength: number): {
-    orderedVertexIds: number[];
-    stepWeights: number[];
-    stepSimilarities: number[];
-    cumulativeDistances: number[];
-  } {
-    const n = this.vertices.length;
-    const target = Math.min(playlistLength, n);
-
-    const visited: boolean[] = new Array(n).fill(false);
-    const queue: number[] = [0];
-    visited[0] = true;
-
-    const orderedVertexIds: number[] = [];
-    const stepWeights: number[] = [];
-    const stepSimilarities: number[] = [];
-    const cumulativeDistances: number[] = [];
-    let totalDist = 0;
-
-    while (queue.length > 0 && orderedVertexIds.length < target) {
-      const u = queue.shift()!;
-
-      if (orderedVertexIds.length === 0) {
-        orderedVertexIds.push(u);
-        stepWeights.push(0);
-        stepSimilarities.push(100);
-        cumulativeDistances.push(0);
-      } else {
-        const prev = orderedVertexIds[orderedVertexIds.length - 1];
-        const { weight, similarity } = computeAudioDistance(
-          this.vectors[prev],
-          this.vectors[u],
-          this.metric
-        );
-        totalDist += weight;
-        orderedVertexIds.push(u);
-        stepWeights.push(weight);
-        stepSimilarities.push(similarity);
-        cumulativeDistances.push(totalDist);
-      }
-
-      const neighbors = this.adjacencyList[u];
-      for (let i = 0; i < neighbors.length; i++) {
-        const next = neighbors[i].to;
-        if (!visited[next]) {
-          visited[next] = true;
-          queue.push(next);
-        }
-      }
-    }
-
-    return {
-      orderedVertexIds,
-      stepWeights,
-      stepSimilarities,
-      cumulativeDistances,
-    };
-  }
 }
 
 /**
- * Fungsi utama pembuat Smart Playlist berbasis Weighted Similarity Graph.
+ * Fungsi utama pembuat Smart Playlist menggunakan Weighted Similarity Graph
+ * dan algoritma Greedy Nearest Neighbor.
  */
 export function generateSmartPlaylistGraph(
   songs: readonly Song[],
   seedSong: Song,
   options: {
     playlistLength?: number;
-    algorithm?: GraphAlgorithmType;
     metric?: SimilarityMetricType;
     poolSize?: number;
     kNeighbors?: number;
@@ -429,12 +334,11 @@ export function generateSmartPlaylistGraph(
   const start = performance.now();
 
   const playlistLength = Math.max(3, Math.min(20, options.playlistLength ?? 10));
-  const algorithm: GraphAlgorithmType = options.algorithm ?? "dijkstra";
   const metric: SimilarityMetricType = options.metric ?? "euclidean";
   const poolSize = Math.max(playlistLength * 4, options.poolSize ?? 55);
   const kNeighbors = options.kNeighbors ?? 8;
 
-  // Langkah 1: Ambil lagu-lagu kandidat terdekat dari seedSong
+  // Langkah 1: Ambil kandidat lagu terdekat dari seedSong
   const seedVec = extractFeatureVector(seedSong);
   const candidates = pickClosestCandidates(
     songs,
@@ -447,17 +351,14 @@ export function generateSmartPlaylistGraph(
   const vertices: Song[] = [seedSong, ...candidates];
   const vectors: AudioVector5D[] = vertices.map(extractFeatureVector);
 
-  // Langkah 2: Bangun Graph Adjacency List berbobot
+  // Langkah 2: Bangun Weighted Similarity Graph (Adjacency List)
   const graph = new MusicSimilarityGraph(vertices, vectors, metric, kNeighbors);
   const graphBuildTimeMs = performance.now() - start;
 
-  // Langkah 3: Jalankan traversal Dijkstra atau BFS
-  const traversal =
-    algorithm === "bfs"
-      ? graph.traverseBFS(playlistLength)
-      : graph.traverseDijkstraGreedy(playlistLength);
+  // Langkah 3: Jalankan Greedy Nearest Neighbor Traversal
+  const traversal = graph.traverseGreedyNearestNeighbor(playlistLength);
 
-  // Langkah 4: Bentuk daftar node, playlist, dan edge hasil traversal
+  // Langkah 4: Susun node, playlist, dan edge hasil traversal
   const orderedIds = traversal.orderedVertexIds;
   const playlist: Song[] = [];
   const nodes: GraphNodeData[] = [];
@@ -503,7 +404,7 @@ export function generateSmartPlaylistGraph(
     playlist,
     nodes,
     edges,
-    algorithm,
+    algorithm: "greedy-nearest-neighbor",
     metric,
     executionTimeMs: performance.now() - start,
     graphBuildTimeMs,

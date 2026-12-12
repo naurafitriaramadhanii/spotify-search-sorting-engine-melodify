@@ -2,12 +2,10 @@ import {
   buildAlbumCollection,
   computeGenreInsights,
   computePopularityInsights,
-  executeSearchWithBaseline,
   generateSmartPlaylistGraph,
   mergeSortGeneric,
   mergeSortSongs,
   MusicBinarySearchIndex,
-  MusicTrie,
   quickSortSongs,
   sortAlbums,
 } from "@/algorithms";
@@ -20,10 +18,8 @@ import type {
   CompactDatasetPayload,
   DatasetMeta,
   GenreInsights,
-  GraphAlgorithmType,
   PopularityInsights,
   RecommendedPlaylist,
-  SearchAlgorithmType,
   SearchResult,
   SimilarityMetricType,
   Song,
@@ -62,7 +58,6 @@ export type WorkerRequest =
       id: number;
       type: "SEARCH";
       query: string;
-      algorithm: SearchAlgorithmType;
       limit: number;
     }
   | {
@@ -89,7 +84,6 @@ export type WorkerRequest =
       title: string;
       badge: string;
       playlistLength: number;
-      algorithm: GraphAlgorithmType;
       metric: SimilarityMetricType;
     }
   | {
@@ -106,7 +100,6 @@ export type WorkerResponse =
       songs: Song[];
       totalItems: number;
       sortMetrics: SortMetrics;
-      trieNodeCount: number;
       indexBuildMs: number;
       recommendedPlaylists: RecommendedPlaylist[];
       popularityInsights: PopularityInsights;
@@ -162,7 +155,6 @@ export type WorkerResponse =
 
 let allSongs: Song[] = [];
 let activeSortedSongs: Song[] = [];
-let trieIndex: MusicTrie | null = null;
 let binaryIndex: MusicBinarySearchIndex | null = null;
 let albumStore: AlbumIndexStore | null = null;
 
@@ -315,7 +307,6 @@ function buildCuratedGenrePlaylists(
   );
   const popRockGraph = generateSmartPlaylistGraph(songs, popRockSeed, {
     playlistLength,
-    algorithm: "dijkstra",
     metric: "euclidean",
   });
 
@@ -328,7 +319,6 @@ function buildCuratedGenrePlaylists(
   );
   const hipHopGraph = generateSmartPlaylistGraph(songs, hipHopSeed, {
     playlistLength,
-    algorithm: "dijkstra",
     metric: "euclidean",
   });
 
@@ -343,7 +333,6 @@ function buildCuratedGenrePlaylists(
   );
   const chillGraph = generateSmartPlaylistGraph(songs, chillSeed, {
     playlistLength,
-    algorithm: "dijkstra",
     metric: "cosine",
   });
 
@@ -358,7 +347,6 @@ function buildCuratedGenrePlaylists(
   );
   const danceGraph = generateSmartPlaylistGraph(songs, danceSeed, {
     playlistLength,
-    algorithm: "bfs",
     metric: "euclidean",
   });
 
@@ -416,7 +404,6 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const hydrated = hydrateCompactDataset(payload);
       allSongs = hydrated.songs;
 
-      trieIndex = new MusicTrie(allSongs);
       binaryIndex = new MusicBinarySearchIndex(allSongs);
 
       const popularityInsights = computePopularityInsights(allSongs, 25);
@@ -466,7 +453,6 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         songs: pageData.songs,
         totalItems: pageData.totalItems,
         sortMetrics: initialSort.metrics,
-        trieNodeCount: trieIndex.nodeCount,
         indexBuildMs,
         recommendedPlaylists,
         popularityInsights,
@@ -528,17 +514,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (msg.type === "SEARCH") {
-      if (!trieIndex || !binaryIndex) {
+      if (!binaryIndex) {
         throw new Error("Katalog pencarian sedang disiapkan.");
       }
-      const result = executeSearchWithBaseline(
-        msg.algorithm,
-        msg.query,
-        allSongs,
-        trieIndex,
-        binaryIndex,
-        msg.limit
-      );
+      const result = binaryIndex.search(msg.query, msg.limit);
       const out: WorkerResponse = {
         id: msg.id,
         type: "SEARCH_RESULT",
@@ -623,7 +602,6 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const finalSeed = seedSong ?? allSongs[0];
       const graph = generateSmartPlaylistGraph(allSongs, finalSeed, {
         playlistLength: msg.playlistLength,
-        algorithm: msg.algorithm,
         metric: msg.metric,
       });
 

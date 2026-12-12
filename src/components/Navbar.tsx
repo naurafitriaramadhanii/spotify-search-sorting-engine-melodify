@@ -182,8 +182,8 @@ export function Navbar({
                   onSearchChange(e.target.value);
                   setDropdownOpen(true);
                 }}
-                placeholder="Cari lagu, artis, atau genre..."
-                aria-label="Cari lagu, artis, atau genre"
+                placeholder="Cari awalan judul, artis, genre, atau sub-genre..."
+                aria-label="Cari awalan judul lagu, artis, genre, atau sub-genre"
                 className="mx-2.5 w-full bg-transparent text-sm font-semibold text-[#000000] placeholder-[#220C12]/60 focus:outline-none"
               />
               {searchQuery ? (
@@ -224,13 +224,13 @@ export function Navbar({
                   {!searchQuery.trim() ? (
                     <div className="px-3 py-5 text-center">
                       <p className="text-xs font-bold text-[#EBE0C2]">
-                        Temukan lagu, artis, atau genre favoritmu
+                        Cari awalan judul lagu, nama artis, genre, atau sub-genre
                       </p>
                       <div className="mt-3.5 flex flex-wrap justify-center gap-1.5">
                         {[
                           "Blinding",
                           "BTS",
-                          "Weeknd",
+                          "The Weeknd",
                           "Rock",
                           "K-Pop",
                           "Jazz",

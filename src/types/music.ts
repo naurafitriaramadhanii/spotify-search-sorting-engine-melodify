@@ -12,8 +12,6 @@ export type SortFieldKey = "popularity" | "year" | AudioFeatureKey;
 
 export type SortDirection = "asc" | "desc";
 export type SortAlgorithmType = "merge" | "quick";
-export type SearchAlgorithmType = "trie" | "binary" | "linear";
-export type GraphAlgorithmType = "dijkstra" | "bfs";
 export type SimilarityMetricType = "euclidean" | "cosine";
 
 export interface Song {
@@ -182,11 +180,9 @@ export interface AlbumDetailData extends AlbumSummary {
 export interface SearchResult {
   matches: Song[];
   totalMatches: number;
-  algorithm: SearchAlgorithmType;
+  algorithm: "binary";
   executionTimeMs: number;
-  linearBaselineMs: number;
-  speedupFactor: number;
-  nodesVisited: number;
+  comparisons: number;
   query: string;
 }
 
@@ -227,7 +223,7 @@ export interface GraphPlaylistResult {
   playlist: Song[];
   nodes: GraphNodeData[];
   edges: GraphEdgeData[];
-  algorithm: GraphAlgorithmType;
+  algorithm: "greedy-nearest-neighbor";
   metric: SimilarityMetricType;
   executionTimeMs: number;
   graphBuildTimeMs: number;
@@ -253,15 +249,9 @@ export interface BenchmarkReport {
   datasetSize: number;
   searchQuery: string;
   search: {
-    trieMs: number;
     binaryMs: number;
-    linearMs: number;
-    trieMatches: number;
     binaryMatches: number;
-    linearMatches: number;
-    trieNodesVisited: number;
     binaryComparisons: number;
-    linearComparisons: number;
   };
   sort: {
     feature: SortFieldKey;
@@ -272,10 +262,8 @@ export interface BenchmarkReport {
   };
   graph: {
     seedName: string;
-    dijkstraMs: number;
-    dijkstraSmoothness: number;
-    bfsMs: number;
-    bfsSmoothness: number;
+    greedyMs: number;
+    greedySmoothness: number;
     verticesExamined: number;
     edgesEvaluated: number;
   };
